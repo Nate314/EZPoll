@@ -1,6 +1,6 @@
 # Deploys the client to Firebase Hosting through the shared workflow; see Nate314/deployment-templates.
 # The socket server, API and MySQL run at home behind Tailscale Funnel (path /ezpoll). If that address
-# changes, update it here and in firebase.json (CSP connect-src).
+# changes, update it here and in firebase.json (CSP connect-src). Machine setup: Nate314/home-backends.
 name: Deploy to Firebase Hosting
 on:
   push:
@@ -16,4 +16,4 @@ jobs:
       node-version: '22'
       build-command: |
         cd ezpollclient && npm ci && npm run build
-        printf '{"api_url": "%s"}\n' "https://nathan-gaming-2021.tail25899d.ts.net/ezpoll" > dist/config.json
+        printf '{"api_url": "%s"}\n' "https://nathangawith-com-backend.tail25899d.ts.net/ezpoll" > dist/config.json
