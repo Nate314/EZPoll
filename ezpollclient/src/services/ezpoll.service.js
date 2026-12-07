@@ -1,4 +1,5 @@
 import io from 'socket.io-client';
+import { socketTarget } from './socket-url.js';
 
 // The socket connection must not be opened until `api_url` has actually
 // been written to sessionStorage (App bootstraps that from config.json
@@ -14,7 +15,8 @@ import io from 'socket.io-client';
 let socket;
 function getSocket() {
     if (!socket) {
-        socket = io(sessionStorage.getItem('api_url'));
+        const { origin, path } = socketTarget(sessionStorage.getItem('api_url'));
+        socket = io(origin, { path });
     }
     return socket;
 }
