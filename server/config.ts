@@ -6,6 +6,7 @@ export type Config = {
   distDir: string; // the built client
   allowedOrigins: string[]; // sites other than this server's own that may connect, such as the client on Firebase
   createLimitPerMinute: number; // new users, and new sessions, per address
+  trustProxy: boolean; // one proxy is in front, which adds the visitor's address to X-Forwarded-For
   heartbeatMs: number; // a connection that misses one ping is dropped at the next
 };
 
@@ -18,6 +19,11 @@ function positive(name: string, value: string | undefined, fallback: number): nu
   return number;
 }
 
+function parseTrustProxy(value: string | undefined): boolean {
+  if (value && value !== '1') throw new Error('TRUST_PROXY must be 1 or empty');
+  return value === '1';
+}
+
 export function loadConfig(env: Partial<Record<string, string>>): Config {
   return {
     port: positive('PORT', env.PORT, 3000),
@@ -25,6 +31,7 @@ export function loadConfig(env: Partial<Record<string, string>>): Config {
     distDir: path.join(ROOT, 'dist'),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean),
     createLimitPerMinute: positive('CREATE_LIMIT_PER_MINUTE', env.CREATE_LIMIT_PER_MINUTE, 20),
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
     heartbeatMs: 15_000,
   };
 }

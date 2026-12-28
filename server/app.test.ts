@@ -89,6 +89,9 @@ test('settings come from the environment, with defaults', () => {
   const set = loadConfig({ PORT: '8080', ALLOWED_ORIGINS: 'https://a.example, http://b.example,', CREATE_LIMIT_PER_MINUTE: '5', DATABASE_PATH: '/x/y.sqlite' });
   assert.deepEqual([set.port, set.allowedOrigins, set.createLimitPerMinute, set.databasePath],
     [8080, ['https://a.example', 'http://b.example'], 5, '/x/y.sqlite']);
+  assert.deepEqual([defaults, loadConfig({ TRUST_PROXY: '' }), loadConfig({ TRUST_PROXY: '1' })].map(({ trustProxy }) => trustProxy),
+    [false, false, true]);
+  assert.throws(() => loadConfig({ TRUST_PROXY: 'yes' }), /TRUST_PROXY/);
   assert.throws(() => loadConfig({ PORT: 'abc' }), /PORT/);
   assert.throws(() => loadConfig({ CREATE_LIMIT_PER_MINUTE: '-1' }), /CREATE_LIMIT_PER_MINUTE/);
 });

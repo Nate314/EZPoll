@@ -8,6 +8,7 @@ services:
             # Other sites whose pages may connect, such as the client on Firebase Hosting
             ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
             CREATE_LIMIT_PER_MINUTE: ${CREATE_LIMIT_PER_MINUTE:-20}
+            TRUST_PROXY: ${TRUST_PROXY:-}
         volumes:
             - poll-data:/app/data
         restart: unless-stopped

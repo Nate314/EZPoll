@@ -22,6 +22,14 @@ const start = async (overrides: Partial<Config>) => {
   return extra;
 };
 
+// What somebody hears who asks for a new user through a proxy that sends this header
+async function newUserFrom(forwardedFor: string, url: string): Promise<string | undefined> {
+  const client = new TestClient(url, undefined, { 'X-Forwarded-For': forwardedFor });
+  clients.push(client);
+  await client.opened();
+  return client.error('IDENTIFY', { userId: null });
+}
+
 // A host and a guest in one open Yes/No poll, neither counted yet
 async function createPoll() {
   const [host, guest] = [await connect(null), await connect(null)];
@@ -288,5 +296,25 @@ describe('hostile input', () => {
     await first.ok('CREATE_SESSION', { questionId: YES_NO });
     await first.ok('CREATE_SESSION', { questionId: YES_NO });
     assert.equal(await first.error('CREATE_SESSION', { questionId: YES_NO }), 'Too many requests');
+  });
+
+  test('behind a proxy each visitor has a limit of their own', async () => {
+    const { url } = await start({ createLimitPerMinute: 1, trustProxy: true });
+    assert.equal(await newUserFrom('203.0.113.1', url), undefined);
+    assert.equal(await newUserFrom('203.0.113.1', url), 'Too many requests');
+    assert.equal(await newUserFrom('203.0.113.2', url), undefined);
+    assert.ok(await connect(null, url)); // somebody who came around the proxy
+  });
+
+  test('behind a proxy only the last address counts, as the others can come from the visitor', async () => {
+    const { url } = await start({ createLimitPerMinute: 1, trustProxy: true });
+    assert.equal(await newUserFrom('203.0.113.1', url), undefined);
+    assert.equal(await newUserFrom('198.51.100.7, 203.0.113.1', url), 'Too many requests');
+  });
+
+  test('without a proxy that header means nothing, as anybody can send it', async () => {
+    const { url } = await start({ createLimitPerMinute: 1 });
+    assert.equal(await newUserFrom('203.0.113.1', url), undefined);
+    assert.equal(await newUserFrom('203.0.113.2', url), 'Too many requests');
   });
 });

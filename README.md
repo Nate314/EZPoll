@@ -88,7 +88,8 @@ Environment variables of the server, or a `.env` file next to `docker-compose.ym
 | --- | --- | --- |
 | `SOCKET_PORT` | 3000 | Host port with Docker. The home server setup (home-backends) reads this name |
 | `ALLOWED_ORIGINS` | none | Comma separated origins of other sites whose pages may connect, such as the client on Firebase |
-| `CREATE_LIMIT_PER_MINUTE` | 20 | New users, and new polls, one address may create in a minute. Behind a proxy all visitors share the proxy's address |
+| `CREATE_LIMIT_PER_MINUTE` | 20 | New users, and new polls, one address may create in a minute |
+| `TRUST_PROXY` | none | `1` when exactly one proxy is in front, such as Caddy or Tailscale. Otherwise all visitors share the proxy's address, and that limit |
 | `PORT`, `DATABASE_PATH` | 3000, `data/ezpoll.sqlite` | Without Docker: where the server listens and keeps its polls |
 
 ## Hosting

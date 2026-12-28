@@ -29,6 +29,13 @@ function originAllowed(request: IncomingMessage, allowedOrigins: string[]): bool
   return URL.canParse(origin) && new URL(origin).host === host;
 }
 
+// Where the visitor is. Behind a proxy every connection comes from the proxy, which adds the visitor's address at the end of
+// this header. What stands before it can come from the visitor.
+function addressOf({ headers, socket }: IncomingMessage, trustProxy: boolean): string {
+  if (!trustProxy) return socket.remoteAddress ?? '';
+  return String(headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim();
+}
+
 function guidField(payload: unknown, field: string): string {
   const value = (asRecord(payload) as Fields | null)?.[field];
   if (!isGuid(value)) throw new PollError('Invalid request');
@@ -181,7 +188,7 @@ export function attachSockets(server: Server, polls: Polls, config: Config): Web
 
   wss.on('connection', (ws, request) => {
     const connection: Connection = {
-      ws, address: request.socket.remoteAddress ?? '', allowRequest: createRateLimit(REQUESTS.max, REQUESTS.windowMs),
+      ws, address: addressOf(request, config.trustProxy), allowRequest: createRateLimit(REQUESTS.max, REQUESTS.windowMs),
       answeredPing: true, userId: null, sessionId: null,
     };
     connections.add(connection);

@@ -12,8 +12,8 @@ export class TestClient {
   private nextId = 1;
   private readonly waiting = new Map<number | null, (message: Answered) => void>();
 
-  constructor(serverUrl: string, origin?: string) {
-    this.ws = new WebSocket(serverUrl.replace(/^http/, 'ws') + SOCKET_PATH, { origin });
+  constructor(serverUrl: string, origin?: string, headers?: Record<string, string>) {
+    this.ws = new WebSocket(serverUrl.replace(/^http/, 'ws') + SOCKET_PATH, { origin, headers });
     this.ws.on('error', () => undefined); // reported by opened() and closed()
     this.ws.on('message', data => {
       this.received.push(String(data));
