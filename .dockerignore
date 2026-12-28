@@ -1,2 +1,16 @@
-# The Playwright suite is not part of any image.
-e2e
+node_modules
+dist
+data
+.git
+.github
+.vscode
+.idea
+.env
+docs
+*.md
+e2e/tests
+test-results
+playwright-report
+compose-launcher
+Dockerfile
+docker-compose.yml

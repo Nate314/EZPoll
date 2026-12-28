@@ -1,5 +1,6 @@
-import { ANSWERS, QUESTION_NAMES, QuestionName, expect, test } from '../support/fixtures';
-import { config, origin } from '../support/config';
+import type { WebSocketRoute } from '@playwright/test';
+import { ANSWERS, QUESTION_NAMES, expect, test, type QuestionName } from '../support/fixtures.ts';
+import { config } from '../support/config.ts';
 
 test.describe('zero responses (NaN% regression)', () => {
   for (const type of QUESTION_NAMES) {
@@ -170,25 +171,40 @@ test.describe('participant count follows socket disconnects', () => {
   });
 });
 
-test.describe('shared link in a fresh tab (socket.io 405 regression)', () => {
-  test('@smoke the first load of an invite link works with no errors and no failed socket.io requests', async ({ createPoll, newActor }) => {
+test.describe('shared link in a fresh tab', () => {
+  test('@smoke the first load of an invite link works with no errors and one connection to the server', async ({ createPoll, newActor }) => {
     const poll = await createPoll('Yes/No');
     // No pre-seeded user: this is exactly a brand new visitor with an empty sessionStorage.
     const visitor = await newActor({ identity: 'none' });
     await visitor.openInvite(poll.inviteUrl);
     expect(await visitor.answerLabels()).toEqual(['Yes', 'No']);
     await poll.host.expectCounts(0, 2);
+    expect(visitor.monitor.webSockets).toEqual([`${config.baseUrl.replace(/^http/, 'ws')}/ws`]);
+    expect(visitor.monitor.problems()).toEqual([]);
+  });
+});
 
-    const { monitor } = visitor;
-    expect(monitor.socketIoResponses.length, 'the polling handshake happened').toBeGreaterThan(0);
-    for (const response of monitor.socketIoResponses) {
-      expect(response.status, response.url).toBeLessThan(400);
-      expect(response.url.startsWith(origin(config.socketUrl)), `socket.io traffic goes to the socket server: ${response.url}`).toBe(true);
-    }
-    expect(monitor.socketIoResponses.some(r => r.url.startsWith(config.baseUrl))).toBe(false);
-    // config.json was read before the socket was created, so the very first connection used the socket url.
-    expect(await visitor.session('api_url')).toBe(config.socketUrl);
-    expect(monitor.problems()).toEqual([]);
+test.describe('a connection that drops', () => {
+  test('@smoke comes back by itself, with the same answer and the updates that follow', async ({ createPoll, newActor }) => {
+    const poll = await createPoll('Yes/No');
+    const participant = await newActor();
+    const connections: WebSocketRoute[] = [];
+    await participant.page.routeWebSocket(/\/ws$/, route => {
+      route.connectToServer();
+      connections.push(route);
+    });
+    await participant.openInvite(poll.inviteUrl);
+    await participant.answer('Yes');
+    await poll.host.expectCounts(1, 2);
+
+    await connections[0].close();
+    await expect.poll(() => connections.length).toBe(2);
+    await poll.host.expectCounts(1, 2);
+    await expect(participant.page.locator('.btnselected')).toHaveText('Yes');
+    await poll.host.showResults();
+    await participant.expectResults([['Yes', 1], ['No', 0]]);
+    await poll.host.nextQuestion('Star Rating');
+    await expect(participant.heading()).toHaveText('Star Rating ?');
   });
 });
 

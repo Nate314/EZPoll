@@ -1,4 +1,4 @@
-import { ANSWERS, expect, test } from '../support/fixtures';
+import { ANSWERS, expect, test } from '../support/fixtures.ts';
 
 test.describe('next question flow', () => {
   test('@smoke the host moves on: results clear and everyone sees the new question', async ({ createPoll }) => {

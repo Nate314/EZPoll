@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The colors of the app's buttons and result bars, see src/index.css -->
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="url(#background)"/>
+  <rect x="6" y="16" width="5" height="10" rx="1.5" fill="#fff"/>
+  <rect x="13.5" y="6" width="5" height="20" rx="1.5" fill="#67e8f9"/>
+  <rect x="21" y="12" width="5" height="14" rx="1.5" fill="#fff"/>
+</svg>
