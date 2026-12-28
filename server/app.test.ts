@@ -57,7 +57,7 @@ describe('the client', () => {
 test('the health check answers', async () => {
   const response = await get('/api/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(await response.json(), { ok: true, app: 'ezpoll' });
 });
 
 for (const url of ['/', '/home', '/config.json', '/assets/index-abc123.js', '/missing.js', '/api/health', '/%']) {

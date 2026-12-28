@@ -33,8 +33,9 @@ function createApp({ distDir }: Config): express.Express {
     next();
   });
 
+  // Its name is for whoever moves the server: other apps answer here too
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, app: 'ezpoll' });
   });
 
   // Where the client finds the server: here. The Firebase workflow writes its own config.json, with a list that says where
