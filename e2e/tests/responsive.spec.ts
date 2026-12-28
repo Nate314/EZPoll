@@ -101,6 +101,20 @@ for (const scheme of THEMES) {
   });
 }
 
+test('@responsive the background covers a page that scrolls, instead of starting again below the first screen', async ({ createPoll }) => {
+  const poll = await createPoll('Fibonacci', { viewport: { width: 400, height: 500 } });
+  const page = poll.host.page;
+  await expect(poll.host.answerButtons()).toHaveCount(9);
+  // The gradient is drawn once per height of the root element, and repeats below it
+  const { background, content, screen } = await page.evaluate(() => ({
+    background: document.documentElement.getBoundingClientRect().height,
+    content: document.documentElement.scrollHeight,
+    screen: window.innerHeight,
+  }));
+  expect(content).toBeGreaterThan(screen);
+  expect(background).toBeGreaterThanOrEqual(content - 1);
+});
+
 test.describe('@responsive 320px viewport', () => {
   test('home and question screens still fit', async ({ createPoll, newActor }) => {
     const home: Actor = await newActor({ viewport: NARROW });

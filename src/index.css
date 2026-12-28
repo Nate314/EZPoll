@@ -76,9 +76,8 @@ body {
 }
 
 html {
-  height: 100vh;
-  background-size: cover;
-  background-repeat: no-repeat;
+  /* Grows with the page: the gradient is as tall as this element and would start again below it */
+  min-height: 100vh;
   background: linear-gradient(135deg, var(--color-bg-start), var(--color-bg-end));
   color: var(--color-text);
   color-scheme: light dark;
