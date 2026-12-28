@@ -37,7 +37,7 @@ function createApp({ distDir }: Config): express.Express {
     res.json({ ok: true });
   });
 
-  // Where the client finds the server: here. The Firebase workflow writes its own config.json with the server's address
+  // Where the client finds the server: here. The Firebase workflow writes its own config.json, with a list that says where
   app.get('/config.json', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ api_url: '' });
   });

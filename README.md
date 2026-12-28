@@ -93,10 +93,18 @@ Environment variables of the server, or a `.env` file next to `docker-compose.ym
 
 ## Hosting
 
-The client is deployed to Firebase Hosting on every push to master, and the server runs at home behind Tailscale Funnel at the
-path `/ezpoll` (see [home-backends](https://github.com/Nate314/home-backends)). The workflow writes the server's address to
-`config.json`, and `firebase.json` allows it in the content security policy. The client and the server must be the same
-version, so update the server when a merge changes `shared/`. `/api/health` answers when the server is up.
+The client is deployed to Firebase Hosting on every push to master, and the server runs somewhere else (see
+[home-backends](https://github.com/Nate314/home-backends)). Its owner can move it at any time: the
+[list of servers](https://users.nathangawith.com/api/backends) says where it is now. The page starts with the address that the
+list gave last time and asks again meanwhile. When the server has moved, the page loads once more, at the address it was
+opened at, so an invite link still works.
+
+The workflow writes `config.json`, which names that list and the address for a first visit while the list has not answered. If
+the server stays at a new place, change that address too, or first visits load the page twice. A page that comes from the
+server itself has no list, so it stays with that server.
+
+The client and the server must be the same version, so update the server when a merge changes `shared/`. `/api/health` answers
+when the server is up.
 
 ## Security notes
 
@@ -104,6 +112,8 @@ version, so update the server when a merge changes `shared/`. `/api/health` answ
   link), and whoever has a user ID can act as that user. The server sends a user ID to its own user only.
 - A connection acts as one user. Showing results and moving on are checked against the poll's host on the server.
 - The WebSocket is refused with a 403 for pages of other sites, except those in `ALLOWED_ORIGINS`.
+- On Firebase, the content security policy lets the page connect to any `https` and `wss` address, because the server can move.
+  Scripts and styles still come only from the page's own site.
 - Every ID from a client must be a well-formed GUID, all SQL uses bound parameters, and errors carry no internals.
 - Messages are limited to 10 KB, and to 60 in 10 seconds per connection. These limits and the ones on creating users and polls
   are in memory.
