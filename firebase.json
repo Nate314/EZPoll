@@ -1,7 +1,7 @@
 {
   "hosting": {
     "site": "nathangawith-ezpoll",
-    "public": "ezpollclient/dist",
+    "public": "dist",
     "rewrites": [
       {
         "source": "**",
