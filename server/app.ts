@@ -6,7 +6,7 @@ import { openDatabase } from './database.ts';
 import { createPolls } from './polls.ts';
 import { attachSockets } from './sockets.ts';
 
-// firebase.json sends the same headers for the client it hosts, plus the server's address in connect-src
+// firebase.json sends the same headers for the client it hosts, but lets it connect to any server
 const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
     "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",

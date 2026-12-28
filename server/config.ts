@@ -6,7 +6,7 @@ export type Config = {
   distDir: string; // the built client
   allowedOrigins: string[]; // sites other than this server's own that may connect, such as the client on Firebase
   createLimitPerMinute: number; // new users, and new sessions, per address
-  trustProxy: boolean; // one proxy is in front, which adds the visitor's address to X-Forwarded-For
+  trustProxy: boolean; // exactly one proxy is in front, which adds the visitor's address to X-Forwarded-For
   heartbeatMs: number; // a connection that misses one ping is dropped at the next
 };
 

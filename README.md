@@ -87,9 +87,10 @@ Environment variables of the server, or a `.env` file next to `docker-compose.ym
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SOCKET_PORT` | 3000 | Host port with Docker. The home server setup (home-backends) reads this name |
+| `SOCKET_ADDRESS` | every one | Address of the host on which Docker opens that port. With `127.0.0.1`, only programs on the host reach the server, such as a proxy |
 | `ALLOWED_ORIGINS` | none | Comma separated origins of other sites whose pages may connect, such as the client on Firebase |
 | `CREATE_LIMIT_PER_MINUTE` | 20 | New users, and new polls, one address may create in a minute |
-| `TRUST_PROXY` | none | `1` when exactly one proxy is in front, such as Caddy or Tailscale. Otherwise all visitors share the proxy's address, and that limit |
+| `TRUST_PROXY` | none | `1` when exactly one proxy is in front, such as Caddy or Tailscale. Otherwise all visitors share the proxy's address, and that limit. Whoever gets to the server around the proxy can make up an address and has no limit, so prevent that with `SOCKET_ADDRESS` |
 | `PORT`, `DATABASE_PATH` | 3000, `data/ezpoll.sqlite` | Without Docker: where the server listens and keeps its polls |
 
 ## Hosting
@@ -102,7 +103,8 @@ opened at, so an invite link still works.
 
 The workflow writes `config.json`, which names that list and the address for a first visit while the list has not answered. If
 the server stays at a new place, change that address too, or first visits load the page twice. A page that comes from the
-server itself has no list, so it stays with that server.
+server itself has no list, so it stays with that server. To give up the list for good, first deploy the client without
+`backend_list`. Browsers forget what it said after a month.
 
 The client and the server must be the same version, so update the server when a merge changes `shared/`. `/api/health` answers
 when the server is up.

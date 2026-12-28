@@ -6,6 +6,7 @@ const LIST = 'https://list.example/api/backends';
 const HOME = 'https://home.example/ezpoll';
 const GOOGLE = 'https://google.example';
 const SITE = 'https://ezpoll.example';
+const DAY = 24 * 60 * 60_000;
 
 mock.timers.enable({ apis: ['Date'], now: Date.UTC(2027, 0, 5, 12) });
 
@@ -17,6 +18,7 @@ class Visitor {
   readonly asked: string[] = [];
   readonly loadedAgain: string[] = []; // the address of the page, each time
   keepsNothing = false;
+  touched: boolean | undefined = false; // whether they clicked or typed. Undefined in a browser that does not tell
   address = '';
   list: () => Promise<Response>;
 
@@ -35,7 +37,9 @@ class Visitor {
           if (this.keepsNothing) throw new Error('The storage is full');
           this.saved.set(key, value);
         },
+        removeItem: (key: string) => { this.saved.delete(key); },
       },
+      navigator: { userActivation: this.touched === undefined ? undefined : { hasBeenActive: this.touched } },
       fetch: (url: string) => {
         this.asked.push(url);
         return this.list();
@@ -92,7 +96,7 @@ for (const [what, answer] of Object.entries<() => Promise<Response>>({
     const visitor = new Visitor(GOOGLE);
     visitor.open();
     await settle();
-    mock.timers.tick(24 * 60 * 60_000);
+    mock.timers.tick(DAY);
     visitor.list = answer;
     assert.equal(visitor.open(), GOOGLE);
     await settle();
@@ -101,17 +105,25 @@ for (const [what, answer] of Object.entries<() => Promise<Response>>({
   });
 }
 
-test('an answer after five seconds is for the next page, as somebody may be voting by then', async () => {
-  const visitor = new Visitor(GOOGLE);
-  let answer!: (response: Response) => void;
-  visitor.list = () => new Promise(resolve => { answer = resolve; });
-  visitor.open();
-  mock.timers.tick(5_001);
-  answer(Response.json({ ezpoll: GOOGLE }));
-  await settle();
-  assert.deepEqual(visitor.loadedAgain, []);
-  assert.equal(visitor.open(), GOOGLE);
-});
+for (const [what, touched, after, times] of [
+  ['soon, the page loads again although somebody has touched it', true, 4_999, 1],
+  ['late, the page loads again while nobody has touched it', false, 60_000, 1],
+  ['late, a page that somebody has touched stays, as they may be voting. The new address is for the next one', true, 5_001, 0],
+  ['late, the page stays in a browser that does not tell whether somebody has touched it', undefined, 5_001, 0],
+] as const) {
+  test(`when the list answers ${what}`, async () => {
+    const visitor = new Visitor(GOOGLE);
+    let answer!: (response: Response) => void;
+    visitor.list = () => new Promise(resolve => { answer = resolve; });
+    visitor.touched = touched;
+    visitor.open();
+    mock.timers.tick(after);
+    answer(Response.json({ ezpoll: GOOGLE }));
+    await settle();
+    assert.equal(visitor.loadedAgain.length, times);
+    assert.equal(visitor.open(), GOOGLE);
+  });
+}
 
 test('a browser that keeps nothing is not sent around in circles', async () => {
   const visitor = new Visitor(GOOGLE);
@@ -137,17 +149,23 @@ test('a list that changes its mind within a minute does not load the page again 
   assert.equal(visitor.open(), HOME);
 });
 
-test('a clock that was wrong does not hold somebody to an old address', async () => {
-  const visitor = new Visitor(GOOGLE);
-  mock.timers.tick(365 * 24 * 60 * 60_000);
-  visitor.open();
-  await settle();
-  mock.timers.setTime(Date.UTC(2027, 0, 6, 12));
-  visitor.list = async () => Response.json({ ezpoll: HOME });
-  visitor.open();
-  await settle();
-  assert.equal(visitor.open(), HOME);
-});
+for (const [days, list] of [
+  [7, async () => Response.json({ ezpoll: HOME })],
+  [365, async () => { throw new TypeError('Failed to fetch'); }],
+] as const) {
+  test(`a clock that was ${days} days ahead does not hold somebody to an old address`, async () => {
+    const visitor = new Visitor(GOOGLE);
+    const now = Date.now();
+    mock.timers.tick(days * DAY);
+    visitor.open();
+    await settle();
+    mock.timers.setTime(now);
+    visitor.list = list;
+    visitor.open();
+    await settle();
+    assert.equal(visitor.open(), HOME);
+  });
+}
 
 test('a new address in config.json counts more than the remembered one', async () => {
   const visitor = new Visitor(GOOGLE);
@@ -155,6 +173,23 @@ test('a new address in config.json counts more than the remembered one', async (
   await settle();
   visitor.list = async () => { throw new TypeError('Failed to fetch'); };
   assert.equal(visitor.open(undefined, 'https://elsewhere.example'), 'https://elsewhere.example');
+  assert.equal(visitor.open(), HOME); // and ends what was remembered, also for a later deploy with the first address
+});
+
+test('an address is remembered for a month after the list last named it, so a list that is gone for good holds nobody', async () => {
+  const visitor = new Visitor(GOOGLE);
+  visitor.open();
+  await settle();
+  mock.timers.tick(20 * DAY);
+  visitor.open();
+  await settle();
+  visitor.list = async () => { throw new TypeError('Failed to fetch'); };
+  mock.timers.tick(29 * DAY);
+  assert.equal(visitor.open(), GOOGLE);
+  await settle();
+  mock.timers.tick(2 * DAY);
+  assert.equal(visitor.open(), HOME);
+  assert.equal(visitor.saved.size, 0);
 });
 
 test('a damaged note counts as none', () => {
