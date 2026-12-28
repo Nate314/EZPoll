@@ -1,18 +1,21 @@
 .DS_Store
-/ezpollclient/node_modules
-/ezpollclient/dist
+node_modules
+dist
 
-/ezpollsocketserver/node_modules
-/ezpollsocketserver/dist
+# Polls (SQLite)
+data
 
-# local env files
+# Settings written by run.sh / run.ps1
+.env
 .env.local
 .env.*.local
 
-# Log files
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+# Playwright output
+test-results
+playwright-report
+
+# Logs
+*.log
 
 # Editor directories and files
 .idea
@@ -23,9 +26,6 @@ yarn-error.log*
 *.sln
 *.sw?
 
-/server/__pycache__
-/ezpollclient/public/config.json
-
-# local secrets
-.env
+# Firebase CLI deploy cache
 .firebase/
+.superpowers/
