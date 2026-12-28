@@ -1,6 +1,6 @@
-import { Page } from '@playwright/test';
-import { Actor } from '../support/actor';
-import { expect, test } from '../support/fixtures';
+import type { Page } from '@playwright/test';
+import type { Actor } from '../support/actor.ts';
+import { expect, test } from '../support/fixtures.ts';
 
 const MOBILE = { width: 400, height: 800 };
 const NARROW = { width: 320, height: 640 };

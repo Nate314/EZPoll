@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { Page } from '@playwright/test';
-import { takeCreationSlots } from '../support/rateBudget';
-import { expect, test } from '../support/fixtures';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/fixtures.ts';
 
 // Focus order is decided by the DOM, so pressing Tab a bounded number of times
 // until the wanted element has focus is deterministic and needs no sleeps.
@@ -63,7 +62,6 @@ test.describe('@a11y basic accessibility', () => {
     await expect(page).toHaveURL(/\/createquestion$/);
     await actor.questionTypeButtons().first().waitFor();
 
-    await takeCreationSlots({ sessions: 1 });
     await tabTo(page, { text: 'Yes/No' });
     await page.keyboard.press('Enter');
     await actor.waitForQuestion();

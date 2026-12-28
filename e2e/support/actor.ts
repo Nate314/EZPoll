@@ -1,6 +1,5 @@
-import { BrowserContext, expect, Locator, Page } from '@playwright/test';
-import { Monitor } from './monitor';
-import { takeCreationSlots } from './rateBudget';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import type { Monitor } from './monitor.ts';
 
 export interface ResultRow { label: string; text: string; progress: number }
 
@@ -8,12 +7,17 @@ const STATUS_PATTERN = /(\d+)\s*\/\s*(\d+)\s+participants/;
 
 /** One browser context (own sessionStorage) acting as a host or participant. */
 export class Actor {
-  constructor(
-    readonly context: BrowserContext,
-    readonly page: Page,
-    readonly monitor: Monitor,
-    readonly baseUrl: string,
-  ) {}
+  readonly context: BrowserContext;
+  readonly page: Page;
+  readonly monitor: Monitor;
+  readonly baseUrl: string;
+
+  constructor(context: BrowserContext, page: Page, monitor: Monitor, baseUrl: string) {
+    this.context = context;
+    this.page = page;
+    this.monitor = monitor;
+    this.baseUrl = baseUrl;
+  }
 
   // ---- navigation -------------------------------------------------------
 
@@ -56,9 +60,8 @@ export class Actor {
 
   questionTypeButtons(): Locator { return this.page.locator('.option-list button'); }
 
-  /** Home -> New Poll -> choose a question type. Costs one session creation. */
+  /** Home -> New Poll -> choose a question type. */
   async createPollViaUi(type: string) {
-    await takeCreationSlots({ sessions: 1 });
     await this.openHome();
     await this.page.getByRole('button', { name: 'New Poll' }).click();
     await expect(this.page).toHaveURL(/\/createquestion$/);

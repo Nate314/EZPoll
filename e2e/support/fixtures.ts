@@ -1,9 +1,9 @@
-import { Browser, expect, test as base } from '@playwright/test';
-import { Actor } from './actor';
-import { ApiClient, QuestionType } from './api';
-import { config } from './config';
-import { Monitor } from './monitor';
-import { takeCreationSlots } from './rateBudget';
+import { expect, test as base, type Browser } from '@playwright/test';
+import type { Question } from '../../shared/types.ts';
+import { Actor } from './actor.ts';
+import * as backend from './backend.ts';
+import { config } from './config.ts';
+import { Monitor } from './monitor.ts';
 
 export const QUESTION_NAMES = ['Yes/No', 'Yes/No/Maybe', 'Star Rating', 'Fibonacci'] as const;
 export type QuestionName = typeof QUESTION_NAMES[number];
@@ -18,12 +18,11 @@ export const ANSWERS: Record<QuestionName, string[]> = {
 
 export interface ActorOptions {
   /**
-   * api: a user created through the API is pre-seeded into sessionStorage (no
-   * UI user creation, so the socket server's rate limit is not consumed).
+   * known: a user created over a socket is pre-seeded into sessionStorage.
    * none: a fresh browser context, the app creates its own user.
    * stale: sessionStorage holds a user GUID the server does not know.
    */
-  identity?: 'api' | 'none' | 'stale';
+  identity?: 'known' | 'none' | 'stale';
   sessionGuid?: string;
   userGuid?: string;
   colorScheme?: 'light' | 'dark' | 'no-preference';
@@ -44,28 +43,26 @@ export interface Poll {
 
 interface Fixtures {
   newActor: (options?: ActorOptions) => Promise<Actor>;
-  createPoll: (type: QuestionName, options?: { via?: 'api' | 'ui' } & ActorOptions) => Promise<Poll>;
+  createPoll: (type: QuestionName, options?: { via?: 'socket' | 'ui' } & ActorOptions) => Promise<Poll>;
 }
 
 interface WorkerFixtures {
-  api: ApiClient;
-  questions: Record<string, QuestionType>;
+  questions: Record<string, Question>;
 }
 
 const randomGuid = () => crypto.randomUUID();
 
-async function makeActor(browser: Browser, api: ApiClient, options: ActorOptions): Promise<Actor> {
-  const { identity = 'api' } = options;
+async function makeActor(browser: Browser, options: ActorOptions): Promise<Actor> {
+  const { identity = 'known' } = options;
   const context = await browser.newContext({
     baseURL: config.baseUrl,
     colorScheme: options.colorScheme,
     viewport: options.viewport,
   });
   const seed: Record<string, string> = {};
-  if (identity === 'api') seed.user_guid = options.userGuid ?? await api.newUser();
+  if (identity === 'known') seed.user_guid = options.userGuid ?? await backend.newUser();
   if (identity === 'stale') seed.user_guid = options.userGuid ?? randomGuid();
   if (options.sessionGuid) seed.session_guid = options.sessionGuid;
-  if (identity !== 'api') await takeCreationSlots({ users: 1 }); // the app will create a user itself
   // Only seeds keys that are missing, so reloads keep whatever the app stored since.
   await context.addInitScript(values => {
     try {
@@ -81,21 +78,15 @@ async function makeActor(browser: Browser, api: ApiClient, options: ActorOptions
 }
 
 export const test = base.extend<Fixtures, WorkerFixtures>({
-  api: [async ({ playwright }, use) => {
-    const api = await ApiClient.create(playwright);
-    await use(api);
-    await api.dispose();
+  questions: [async ({}, use) => {
+    const list = await backend.questionTypes();
+    await use(Object.fromEntries(list.map(q => [q.description, q])));
   }, { scope: 'worker' }],
 
-  questions: [async ({ api }, use) => {
-    const list = await api.questionTypes();
-    await use(Object.fromEntries(list.map(q => [q.Description, q])));
-  }, { scope: 'worker' }],
-
-  newActor: async ({ browser, api }, use) => {
+  newActor: async ({ browser }, use) => {
     const actors: { actor: Actor; allowConsoleErrors: boolean }[] = [];
     await use(async (options = {}) => {
-      const actor = await makeActor(browser, api, options);
+      const actor = await makeActor(browser, options);
       actors.push({ actor, allowConsoleErrors: !!options.allowConsoleErrors });
       return actor;
     });
@@ -106,21 +97,21 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     expect(problems, 'console errors or uncaught page errors during the test').toEqual([]);
   },
 
-  createPoll: async ({ newActor, api, questions }, use) => {
+  createPoll: async ({ newActor, questions }, use) => {
     await use(async (type, options = {}) => {
-      const { via = 'api', ...actorOptions } = options;
+      const { via = 'socket', ...actorOptions } = options;
       const question = questions[type];
       if (!question) throw new Error(`question type ${type} is not seeded`);
       let host: Actor;
       let hostGuid: string;
       if (via === 'ui') {
-        host = await newActor({ ...actorOptions, identity: 'api' });
+        host = await newActor({ ...actorOptions, identity: 'known' });
         await host.createPollViaUi(type);
         hostGuid = (await host.userGuid())!;
       } else {
-        hostGuid = await api.newUser();
-        const sessionGuid = await api.createSession(hostGuid, question.QuestionGUID);
-        host = await newActor({ ...actorOptions, identity: 'api', userGuid: hostGuid, sessionGuid });
+        hostGuid = await backend.newUser();
+        const sessionGuid = await backend.createSession(hostGuid, question.id);
+        host = await newActor({ ...actorOptions, identity: 'known', userGuid: hostGuid, sessionGuid });
         await host.openQuestion();
       }
       const inviteUrl = await host.inviteUrl();

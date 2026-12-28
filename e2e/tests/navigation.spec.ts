@@ -1,5 +1,5 @@
-import { test, expect } from '../support/fixtures';
-import { takeCreationSlots } from '../support/rateBudget';
+import * as backend from '../support/backend.ts';
+import { test, expect } from '../support/fixtures.ts';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -33,10 +33,10 @@ test.describe('home page and navigation', () => {
     expect(await actor.sessionGuid()).toBeNull();
   });
 
-  test('the root path drops a previous session and user from sessionStorage', async ({ newActor, api, questions }) => {
-    const userGuid = await api.newUser();
-    const sessionGuid = await api.createSession(userGuid, questions['Yes/No'].QuestionGUID);
-    const actor = await newActor({ identity: 'api', userGuid, sessionGuid });
+  test('the root path drops a previous session and user from sessionStorage', async ({ newActor, questions }) => {
+    const userGuid = await backend.newUser();
+    const sessionGuid = await backend.createSession(userGuid, questions['Yes/No'].id);
+    const actor = await newActor({ identity: 'known', userGuid, sessionGuid });
     await actor.goto('/');
     await expect(actor.page).toHaveURL(/\/home$/, { timeout: 10_000 });
     expect(await actor.sessionGuid()).toBeNull();
@@ -53,7 +53,7 @@ test.describe('home page and navigation', () => {
   }
 
   // config.json must be fetched with an absolute URL: a relative one resolves
-  // to /some/unknown/config.json here, which nginx answers with index.html.
+  // to /some/unknown/config.json here, which the server answers with index.html.
   test('a nested unknown path ends on /home', async ({ newActor }) => {
     const actor = await newActor();
     await actor.goto('/some/unknown/page');
@@ -81,6 +81,24 @@ test.describe('home page and navigation', () => {
     await expect(actor.page).toHaveURL(/\/home$/, { timeout: 10_000 });
   });
 
+  test('a tab whose session the server no longer knows goes home, and can create a new poll', async ({ newActor }) => {
+    const actor = await newActor({ sessionGuid: crypto.randomUUID() });
+    await actor.goto('/question');
+    await expect(actor.page).toHaveURL(/\/home$/, { timeout: 10_000 });
+    expect(await actor.sessionGuid()).toBeNull();
+    await actor.createPollViaUi('Yes/No');
+    await actor.expectCounts(0, 1);
+  });
+
+  test('Back leaves an invite the way the visitor came, not into the redirect', async ({ createPoll, newActor }) => {
+    const poll = await createPoll('Yes/No');
+    const visitor = await newActor();
+    await visitor.openHome();
+    await visitor.openInvite(poll.inviteUrl);
+    await visitor.page.goBack();
+    await expect(visitor.page).toHaveURL(/\/home$/);
+  });
+
   test('deep link /createquestion with a known user lists the question types', async ({ newActor }) => {
     const actor = await newActor();
     await actor.goto('/createquestion');
@@ -89,7 +107,6 @@ test.describe('home page and navigation', () => {
 
   for (const identity of ['none', 'stale'] as const) {
     test(`a question type clicked the moment it can be clicked creates the poll (stored user: ${identity})`, async ({ newActor }) => {
-      await takeCreationSlots({ sessions: 1 });
       const actor = await newActor({ identity });
       // Clicks Yes/No as soon as it is rendered and enabled, without waiting for a valid user_guid.
       await actor.page.addInitScript(() => {
@@ -128,7 +145,7 @@ test.describe('home page and navigation', () => {
     await expect(actor.questionTypeButtons()).toHaveCount(4);
   });
 
-  test('a stale user_guid in sessionStorage is replaced by a user the server knows', async ({ newActor, api }) => {
+  test('a stale user_guid in sessionStorage is replaced by a user the server knows', async ({ newActor }) => {
     const stale = crypto.randomUUID();
     const actor = await newActor({ identity: 'stale', userGuid: stale });
     await actor.goto('/home');
@@ -138,8 +155,8 @@ test.describe('home page and navigation', () => {
     }, { timeout: 15_000 }).toBe(true);
     const replacement = (await actor.userGuid())!;
     expect(replacement).toMatch(GUID);
-    expect((await api.ctx.get(`/api/user/${replacement}`)).status()).toBe(200);
-    expect((await api.ctx.get(`/api/user/${stale}`)).status()).toBe(404);
+    expect(await backend.userExists(replacement)).toBe(true);
+    expect(await backend.userExists(stale)).toBe(false);
   });
 
   test('a stale user can still create a poll after recovery', async ({ newActor }) => {

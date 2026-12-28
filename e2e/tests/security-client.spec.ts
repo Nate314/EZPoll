@@ -1,8 +1,6 @@
-import { config, origin } from '../support/config';
-import { expect, test } from '../support/fixtures';
-
-const socketOrigin = origin(config.socketUrl);
-const websocketOrigin = socketOrigin.replace(/^http/, 'ws');
+import type { Page } from '@playwright/test';
+import { config } from '../support/config.ts';
+import { expect, test } from '../support/fixtures.ts';
 
 test.describe('@security client response headers', () => {
   let indexHtml = '';
@@ -30,7 +28,7 @@ test.describe('@security client response headers', () => {
     });
   }
 
-  test('the CSP is strict and its connect-src allows exactly the configured socket origin', async ({ request }) => {
+  test("the CSP is strict and its connect-src allows only the page's own server", async ({ request }) => {
     const csp = (await request.get(`${config.baseUrl}/`)).headers()['content-security-policy'];
     const directives = Object.fromEntries(csp.split(';').map(x => x.trim()).filter(Boolean).map(x => {
       const [name, ...values] = x.split(/\s+/);
@@ -41,14 +39,14 @@ test.describe('@security client response headers', () => {
     expect(directives['object-src']).toEqual(["'none'"]);
     expect(directives['base-uri']).toEqual(["'self'"]);
     expect(directives['frame-ancestors']).toEqual(["'none'"]);
-    expect(directives['connect-src']).toEqual(["'self'", socketOrigin, websocketOrigin]);
+    expect(directives['connect-src']).toEqual(["'self'"]);
     expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
   });
 
-  test('config.json advertises the socket server that the CSP allows', async ({ request }) => {
+  test('config.json says that the server is at the origin of the page', async ({ request }) => {
     const response = await request.get(`${config.baseUrl}/config.json`);
     expect(response.headers()['cache-control']).toBe('no-store');
-    expect(await response.json()).toEqual({ api_url: config.socketUrl });
+    expect(await response.json()).toEqual({ api_url: '' });
   });
 
   test('the server does not leak its version', async ({ request }) => {
@@ -77,11 +75,11 @@ test.describe('@security client response headers', () => {
 test.describe('@security no browser errors on the happy path', () => {
   test('@smoke a full flow raises no console errors, CSP violations, CORS errors or failed requests', async ({ newActor }) => {
     const violations: string[] = [];
-    const track = async (page: import('@playwright/test').Page) => {
+    const track = async (page: Page) => {
       await page.exposeFunction('reportCspViolation', (text: string) => violations.push(text));
       await page.addInitScript(() => {
         document.addEventListener('securitypolicyviolation', e =>
-          (window as any).reportCspViolation(`${e.violatedDirective} ${e.blockedURI}`));
+          (window as unknown as { reportCspViolation(text: string): void }).reportCspViolation(`${e.violatedDirective} ${e.blockedURI}`));
       });
     };
 

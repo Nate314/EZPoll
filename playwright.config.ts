@@ -1,11 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
-import { config } from './support/config';
+import { config, PORT } from './e2e/support/config.ts';
 
 // Local runs never retry, so a flaky test shows up instead of being masked.
-// CI may retry once (set CI=1); the retry is reported as "flaky" by Playwright.
 export default defineConfig({
-  testDir: './tests',
-  globalSetup: './support/global-setup.ts',
+  testDir: './e2e/tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -18,4 +16,14 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Serves dist/, so build first (npm run test:e2e does)
+  webServer: process.env.BASE_URL ? undefined : {
+    command: 'node server/server.ts',
+    url: `${config.baseUrl}/api/health`,
+    env: {
+      PORT: String(PORT),
+      DATABASE_PATH: ':memory:',
+      CREATE_LIMIT_PER_MINUTE: '100000', // every test creates its own users and polls from one address
+    },
+  },
 });

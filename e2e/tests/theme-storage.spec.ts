@@ -1,6 +1,6 @@
-import { Page } from '@playwright/test';
-import { Actor } from '../support/actor';
-import { expect, test } from '../support/fixtures';
+import type { Page } from '@playwright/test';
+import type { Actor } from '../support/actor.ts';
+import { expect, test } from '../support/fixtures.ts';
 
 const DARK_SURFACE = 'rgb(30, 41, 59)';
 const LIGHT_SURFACE = 'rgb(255, 255, 255)';
@@ -132,16 +132,16 @@ test.describe('browser storage', () => {
 
   test('sessionStorage holds the app keys and never the theme', async ({ createPoll }) => {
     const poll = await createPoll('Yes/No');
-    expect(await sessionStorageKeys(poll.host.page)).toEqual(['api_url', 'session_guid', 'user_guid']);
+    expect(await sessionStorageKeys(poll.host.page)).toEqual(['session_guid', 'user_guid']);
     await toggle(poll.host).click();
-    expect(await sessionStorageKeys(poll.host.page)).toEqual(['api_url', 'session_guid', 'user_guid']);
+    expect(await sessionStorageKeys(poll.host.page)).toEqual(['session_guid', 'user_guid']);
   });
 
-  test('an invite visitor ends up with the three app keys and the invited session', async ({ createPoll, newActor }) => {
+  test('an invite visitor ends up with the two app keys and the invited session', async ({ createPoll, newActor }) => {
     const poll = await createPoll('Yes/No');
     const visitor = await newActor({ identity: 'none' });
     await visitor.openInvite(poll.inviteUrl);
-    expect(await sessionStorageKeys(visitor.page)).toEqual(['api_url', 'session_guid', 'user_guid']);
+    expect(await sessionStorageKeys(visitor.page)).toEqual(['session_guid', 'user_guid']);
     expect(await visitor.session('session_guid')).toBe(poll.sessionGuid);
   });
 
@@ -149,7 +149,6 @@ test.describe('browser storage', () => {
     const poll = await createPoll('Yes/No');
     const participant = await poll.join();
     expect(await poll.host.userGuid()).not.toBe(await participant.userGuid());
-    expect(await poll.host.session('api_url')).toBe(await participant.session('api_url'));
     expect(await poll.host.sessionGuid()).toBe(await participant.sessionGuid());
   });
 });

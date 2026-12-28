@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { WebSocketServer } from 'ws';
-import { startServer, TestClient, UNKNOWN, until, YES, YES_NO, type TestServer } from '../../server/testing.ts';
+import { TestClient } from '../../server/testClient.ts';
+import { startServer, UNKNOWN, until, YES, YES_NO, type TestServer } from '../../server/testing.ts';
 import type { SessionState } from '../../shared/types.ts';
 import { ConnectionLost, createConnection, RequestRefused, type Connection, type ConnectionOptions } from './connection.ts';
 import { socketUrl } from './socketUrl.ts';

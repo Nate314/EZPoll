@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, before, describe, test } from 'node:test';
 import type { Config } from './config.ts';
-import { EIGHT, FIBONACCI, NO, startServer, TestClient, UNKNOWN, until, YES, YES_NO, type TestServer } from './testing.ts';
+import { TestClient } from './testClient.ts';
+import { EIGHT, FIBONACCI, NO, startServer, UNKNOWN, until, YES, YES_NO, type TestServer } from './testing.ts';
 
 const ALLOWED = 'https://ezpoll.example';
 const INJECTION = "x'; DROP TABLE responses;--";
