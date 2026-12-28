@@ -32,7 +32,7 @@ function originAllowed(request: IncomingMessage, allowedOrigins: string[]): bool
 function guidField(payload: unknown, field: string): string {
   const value = (asRecord(payload) as Fields | null)?.[field];
   if (!isGuid(value)) throw new PollError('Invalid request');
-  return value;
+  return value.toLowerCase(); // as the database has them; a link may arrive in capitals
 }
 
 export function attachSockets(server: Server, polls: Polls, config: Config): WebSocketServer {
@@ -164,10 +164,10 @@ export function attachSockets(server: Server, polls: Polls, config: Config): Web
     try {
       message = asRecord(JSON.parse(text));
     } catch { /* not JSON: answered below */ }
-    const id = message?.id;
-    if (!message || typeof id !== 'number') return { type: 'ERROR', id: null, error: 'Invalid request' };
+    const id = typeof message?.id === 'number' ? message.id : null;
     const refuse = (error: string): ServerMessage => ({ type: 'ERROR', id, error });
     if (!connection.allowRequest()) return refuse('Too many requests');
+    if (!message || id === null) return refuse('Invalid request');
     const { type, payload } = message;
     if (typeof type !== 'string' || !Object.hasOwn(handlers, type)) return refuse('Unknown request');
     try {

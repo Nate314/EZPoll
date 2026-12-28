@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { startServer, FIBONACCI, NO, UNKNOWN, until, YES, YES_NO, type TestServer } from '../../server/testing.ts';
-import { createConnection, type Connection } from './connection.ts';
+import { ConnectionLost, createConnection, type Connection } from './connection.ts';
 import { askQuestion, createPoll, type Poll } from './poll.ts';
 import { socketUrl } from './socketUrl.ts';
 
@@ -117,6 +117,47 @@ test('a host can stop and start counting as a participant, also across a dropped
   await hostConnection.request('PING', null);
   await shows(guest, '0/1');
   host.setParticipating(true);
+  await shows(guest, '0/2');
+});
+
+test('results shown by a host whose connection is down include their own answer', async () => {
+  const { host, hostConnection, guest } = await createSession();
+  host.select(YES);
+  await shows(guest, '1/2');
+  hostConnection.drop();
+  host.reveal();
+  await shows(guest, 'results');
+  const { state } = guest.view();
+  assert.deepEqual(state?.revealed && state.results.map(result => result.count), [1, 0]);
+});
+
+test('a click on Show Results that is lost with the connection is sent again', async () => {
+  const { sessionId, hostConnection, guest } = await createSession();
+  let lost = false;
+  const lossy: Connection = {
+    ...hostConnection,
+    request(type, payload) {
+      if (type !== 'REVEAL' || lost) return hostConnection.request(type, payload);
+      lost = true;
+      hostConnection.drop();
+      return Promise.reject(new ConnectionLost());
+    },
+  };
+  const host = open(lossy, sessionId);
+  await until(() => host.view().isHost, 'the poll');
+  host.reveal();
+  await shows(guest, 'results');
+  assert.equal(lost, true);
+});
+
+test('a click on Show Results does not carry over to the next question', async () => {
+  const { sessionId, host, hostConnection, guest } = await createSession();
+  host.reveal();
+  await shows(host, 'results');
+  await askQuestion(hostConnection, sessionId, YES_NO);
+  await shows(guest, '0/2');
+  hostConnection.drop();
+  await shows(guest, '0/1');
   await shows(guest, '0/2');
 });
 

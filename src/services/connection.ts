@@ -40,6 +40,7 @@ export function createConnection(options: ConnectionOptions) {
   let nextId = 1;
   let failures = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
 
   function send<T extends RequestType>(type: T, payload: Payload<T>): Promise<Reply<T>> {
     return new Promise((resolve, reject) => {
@@ -84,7 +85,10 @@ export function createConnection(options: ConnectionOptions) {
   function open(): void {
     const socket = new WebSocket(url);
     ws = socket;
+    openTimer = setTimeout(drop, answerTimeoutMs); // the browser itself may wait for minutes
     socket.onopen = () => {
+      if (ws !== socket) return;
+      clearTimeout(openTimer);
       // Refused, for example because of too many new users: try again later. A lost connection was dropped already
       identify().catch(() => { if (ws === socket) drop(); });
     };
@@ -104,6 +108,7 @@ export function createConnection(options: ConnectionOptions) {
     }
     sent.clear();
     old?.close();
+    clearTimeout(openTimer);
     clearTimeout(retryTimer);
     if (closed) return;
     retryTimer = setTimeout(open, Math.min(retryMs * 2 ** failures, LONGEST_RETRY_MS));

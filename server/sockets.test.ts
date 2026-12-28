@@ -137,6 +137,14 @@ describe('a poll', () => {
     assert.deepEqual([state.revealed, state.round, state.question.id], [false, 1, YES_NO]);
   });
 
+  test('an invite in capitals leads to the same poll', async () => {
+    const { host, sessionId } = await createPoll();
+    const guest = await connect(null);
+    assert.equal((await guest.ok('JOIN_SESSION', { sessionId: sessionId.toUpperCase() })).state.sessionId, sessionId);
+    await guest.ok('PARTICIPATE', null);
+    await countsAre(host, 0, 1);
+  });
+
   test('requests about a poll need one to be joined', async () => {
     const client = await connect(null);
     assert.equal(await client.error('PARTICIPATE', null), 'Join a session first');
@@ -263,6 +271,12 @@ describe('hostile input', () => {
     assert.equal(errors.filter(error => error === undefined).length, 59); // IDENTIFY was the first of the 60
     assert.ok(errors.slice(59).every(error => error === 'Too many requests'));
     assert.equal((await bystander.ok('GET_QUESTIONS', null)).length, 4);
+  });
+
+  test('messages that are not requests count towards that limit', async () => {
+    const client = await connect(null);
+    for (let i = 0; i < 100; i++) client.ws.send('junk');
+    assert.equal(await client.error('PING', null), 'Too many requests');
   });
 
   test('one address can only create so many users and sessions a minute', async () => {

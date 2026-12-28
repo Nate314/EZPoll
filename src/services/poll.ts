@@ -1,6 +1,6 @@
 import { UNKNOWN_SESSION } from '../../shared/messages.ts';
 import type { SessionState } from '../../shared/types.ts';
-import { RequestRefused, type Connection } from './connection.ts';
+import { ConnectionLost, RequestRefused, type Connection } from './connection.ts';
 
 const isUnknownSession = (error: unknown) => error instanceof RequestRefused && error.message === UNKNOWN_SESSION;
 
@@ -20,6 +20,7 @@ export function createPoll(connection: Connection, sessionId: string, hostPartic
   const listeners = new Set<() => void>();
   let view: PollView = { state: null, isHost: false, selectedId: null, participating: hostParticipates, gone: false };
   let joined = false; // updates only mean something once JOIN_SESSION told whether this is the host
+  let revealRound: number | null = null; // the round whose results the host asked for, until the server answers
 
   function update(changes: Partial<PollView>): void {
     view = { ...view, ...changes };
@@ -36,6 +37,19 @@ export function createPoll(connection: Connection, sessionId: string, hostPartic
     request.catch(() => undefined);
   }
 
+  // Kept until the server answers, and only sent after taking part: a reveal is final, so after a dropped connection it
+  // must not overtake the host's own answer
+  function sendReveal(): void {
+    if (revealRound === null || !connection.isConnected() || !joined || !view.state) return;
+    if (view.state.revealed || view.state.round !== revealRound) {
+      revealRound = null;
+      return;
+    }
+    connection.request('REVEAL', { questionId: view.state.question.id }).then(() => { revealRound = null; }, error => {
+      if (!(error instanceof ConnectionLost)) revealRound = null;
+    });
+  }
+
   // An answer belongs to one round, also when the next one asks the same question
   const withState = (state: SessionState): Partial<PollView> =>
     (state.round === view.state?.round ? { state } : { state, selectedId: null });
@@ -46,6 +60,7 @@ export function createPoll(connection: Connection, sessionId: string, hostPartic
       joined = true;
       update({ isHost, ...withState(state) });
       takePart();
+      sendReveal();
     }, error => {
       if (isUnknownSession(error)) update({ gone: true });
     });
@@ -88,7 +103,8 @@ export function createPoll(connection: Connection, sessionId: string, hostPartic
     },
 
     reveal(): void {
-      if (view.state) connection.request('REVEAL', { questionId: view.state.question.id }).catch(() => undefined);
+      revealRound = view.state?.round ?? null;
+      sendReveal();
     },
   };
 }

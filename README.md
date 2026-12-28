@@ -37,6 +37,10 @@ containers still hold the port, so remove them once, after pulling this version 
 ./run.sh down --remove-orphans
 ```
 
+On the home server, `backends.ps1 up` pulls and starts in one go, so run `./backends.ps1 down` in home-backends first, while the
+old version is still checked out, and then `./backends.ps1 up`. The health path of EZPoll in its `backends.json` becomes
+`/api/health`; until it is changed, `status` shows 404 for a working server.
+
 Polls and users are not carried over. The old database stays in the Docker volume `ezpoll_mysql-data` until you delete it
 with `docker volume rm ezpoll_mysql-data`. The old variables in `.env` (MySQL, internal secret, other ports) do nothing now.
 
@@ -92,7 +96,7 @@ Environment variables of the server, or a `.env` file next to `docker-compose.ym
 The client is deployed to Firebase Hosting on every push to master, and the server runs at home behind Tailscale Funnel at the
 path `/ezpoll` (see [home-backends](https://github.com/Nate314/home-backends)). The workflow writes the server's address to
 `config.json`, and `firebase.json` allows it in the content security policy. The client and the server must be the same
-version, so update the server when a merge changes `shared/messages.ts`. `/api/health` answers when the server is up.
+version, so update the server when a merge changes `shared/`. `/api/health` answers when the server is up.
 
 ## Security notes
 

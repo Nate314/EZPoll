@@ -61,6 +61,16 @@ test.describe('home page and navigation', () => {
     await expect(actor.page.getByRole('button', { name: 'New Poll' })).toBeVisible();
   });
 
+  test('an invite link in capitals opens the poll', async ({ createPoll, newActor }) => {
+    const poll = await createPoll('Yes/No');
+    const visitor = await newActor();
+    await visitor.openInvite(`${visitor.baseUrl}/${poll.sessionGuid.toUpperCase()}`);
+    await poll.host.expectCounts(0, 2);
+    await visitor.answer('Yes');
+    await poll.host.expectCounts(1, 2);
+    await visitor.expectCounts(1, 2);
+  });
+
   test('a well formed invite link for a session that does not exist ends on /home', async ({ newActor }) => {
     const actor = await newActor();
     await actor.goto(`/${crypto.randomUUID()}`);

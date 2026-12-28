@@ -19,7 +19,7 @@ export function Loading({ path }: { path: string }) {
   }, []);
 
   useEffect(() => {
-    const invitedTo = path.slice(1);
+    const invitedTo = path.slice(1).toLowerCase(); // as the server writes it
     let timer: ReturnType<typeof setTimeout> | undefined;
     const shownUntil = Date.now() + SHOWN_FOR_MS;
     const leave = () => {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import net, { type Socket } from 'node:net';
 import { afterEach, beforeEach, test } from 'node:test';
 import { WebSocketServer } from 'ws';
 import { TestClient } from '../../server/testClient.ts';
@@ -121,6 +122,27 @@ test('a server that stops answering is given up, and tried again', async () => {
   connection.close();
   for (const ws of silent.clients) ws.terminate();
   await new Promise(resolve => silent.close(resolve));
+});
+
+test('an attempt to connect that hangs is given up, and tried again', async () => {
+  let attempts = 0;
+  const sockets: Socket[] = [];
+  // Accepts the connection but never answers the WebSocket handshake
+  const hanging = net.createServer(socket => {
+    attempts += 1;
+    sockets.push(socket);
+    socket.on('error', () => undefined);
+  });
+  await new Promise<void>(resolve => hanging.listen(0, '127.0.0.1', resolve));
+  const { port } = hanging.address() as { port: number };
+  const { connection } = page(null, { url: `ws://127.0.0.1:${port}`, answerTimeoutMs: 30 });
+  try {
+    await until(() => attempts >= 2, 'a second try');
+  } finally {
+    connection.close();
+    for (const socket of sockets) socket.destroy();
+    hanging.close();
+  }
 });
 
 test('a quiet connection is checked', async () => {
