@@ -1,0 +1,15 @@
+# Builds the container image and pushes it to the registry at Google, through the shared workflow; see
+# Nate314/deployment-templates. The machine at Google starts it within five minutes; see Nate314/home-backends.
+name: Container image
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '0 9 * * 0' # updates of what the image is built on, an hour before the machine's weekly restart
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  image:
+    uses: Nate314/deployment-templates/.github/workflows/container-image.yml@master
