@@ -7,14 +7,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "vite",
-    "dev:server": "node --watch server/server.ts",
+    "dev": "node scripts/local.ts dev",
     "typecheck": "tsc -b",
     "build": "npm run typecheck && vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "start": "npm run build && node server/server.ts",
+    "start:local": "npm run typecheck && node scripts/local.ts",
     "test": "node --test \"server/**/*.test.ts\" \"src/**/*.test.ts\"",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run typecheck && playwright test"
   },
   "dependencies": {
     "@nathangawith/users": "file:vendor/nathangawith-users-0.2.0.tgz",

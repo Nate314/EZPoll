@@ -28,7 +28,7 @@ test.describe('@security client response headers', () => {
     });
   }
 
-  test("the CSP is strict and its connect-src allows only the page's own server", async ({ request }) => {
+  test("the CSP is strict and its connect-src allows only the page's own server and what signing in needs", async ({ request }) => {
     const csp = (await request.get(`${config.baseUrl}/`)).headers()['content-security-policy'];
     const directives = Object.fromEntries(csp.split(';').map(x => x.trim()).filter(Boolean).map(x => {
       const [name, ...values] = x.split(/\s+/);
@@ -39,7 +39,8 @@ test.describe('@security client response headers', () => {
     expect(directives['object-src']).toEqual(["'none'"]);
     expect(directives['base-uri']).toEqual(["'self'"]);
     expect(directives['frame-ancestors']).toEqual(["'none'"]);
-    expect(directives['connect-src']).toEqual(["'self'"]);
+    expect(directives['connect-src']).toEqual(["'self'", 'https://dev-ekfw414vc3dait21.us.auth0.com/', 'https://users.nathangawith.com/']);
+    expect(directives['img-src']).toEqual(["'self'", 'data:', 'https:']); // people's pictures
     expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
   });
 

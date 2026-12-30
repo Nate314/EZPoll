@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'playwright-report', 'test-results', 'compose-launcher', '.claude'] },
+  { ignores: ['dist', 'dist-local', 'playwright-report', 'test-results', 'compose-launcher', '.claude'] },
   {
     files: ['**/*.js'],
     extends: [js.configs.recommended],

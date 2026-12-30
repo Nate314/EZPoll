@@ -1,6 +1,9 @@
 services:
     app:
-        build: .
+        build:
+            context: .
+            args:
+                LOCAL_SIGN_IN: ${LOCAL_SIGN_IN:-}
         ports:
             # The page finds its server by its own address, so any host port works
             - "${SOCKET_ADDRESS:+${SOCKET_ADDRESS}:}${SOCKET_PORT:-3000}:3000"
@@ -9,6 +12,8 @@ services:
             ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
             CREATE_LIMIT_PER_MINUTE: ${CREATE_LIMIT_PER_MINUTE:-20}
             TRUST_PROXY: ${TRUST_PROXY:-}
+            LOCAL_SIGN_IN: ${LOCAL_SIGN_IN:-}
+            PUBLISHED: ${PUBLISHED:-}
         volumes:
             - poll-data:/app/data
         restart: unless-stopped

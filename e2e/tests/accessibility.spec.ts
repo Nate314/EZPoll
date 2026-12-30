@@ -88,12 +88,12 @@ test.describe('@a11y basic accessibility', () => {
     expect(outline.width).toBeGreaterThan(0);
   });
 
-  test('the theme toggle is reachable and operable with the keyboard', async ({ newActor }) => {
-    const actor = await newActor({ colorScheme: 'light' });
+  test('signing in is reachable and operable with the keyboard', async ({ newActor }) => {
+    const actor = await newActor();
     await actor.openHome();
-    await tabTo(actor.page, { className: 'theme-toggle' });
+    await tabTo(actor.page, { text: 'Sign in' });
     await actor.page.keyboard.press('Enter');
-    await expect(actor.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(actor.page.getByLabel('Username')).toBeFocused();
   });
 
   test('the invite link is a button that can be reached and copied with Tab and Enter', async ({ createPoll }) => {
@@ -129,6 +129,13 @@ test.describe('@a11y basic accessibility', () => {
       const blocking = [
         ...await scan(poll.host.page, 'question'),
         ...await (async () => { await poll.host.showResults(); await poll.host.expectResults([['Yes', 1], ['No', 0]]); return scan(poll.host.page, 'results'); })(),
+        ...await (async () => {
+          await poll.host.signIn(`Axe ${scheme}`);
+          await poll.host.openHome();
+          await expect(poll.host.page.locator('.my-polls li').first()).toBeVisible();
+          await poll.host.accountButton().click();
+          return scan(poll.host.page, 'home with the account menu open');
+        })(),
       ];
       expect(blocking).toEqual([]);
     });

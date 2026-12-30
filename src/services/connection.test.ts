@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import net, { type Socket } from 'node:net';
 import { afterEach, beforeEach, test } from 'node:test';
+import { startFakeAuth0 } from '@nathangawith/users-local/testing';
 import { WebSocketServer } from 'ws';
 import { TestClient } from '../../server/testClient.ts';
 import { startServer, UNKNOWN, until, YES, YES_NO, type TestServer } from '../../server/testing.ts';
@@ -51,6 +52,49 @@ for (const stale of [UNKNOWN, 'undefined']) {
     assert.ok((await connection.request('CREATE_SESSION', { questionId: YES_NO })).sessionId);
   });
 }
+
+test('somebody who is signed in is the same user on every device, also after the connection is made again', async () => {
+  const auth0 = await startFakeAuth0();
+  open.push(auth0);
+  const { url, stop } = await startServer({ signIn: { USERS_CONFIG: JSON.stringify(auth0.config) } });
+  const device = () => page(null, { url: socketUrl('', url), getToken: () => auth0.token({ id: 'github|ada' }) });
+  const [phone, laptop] = [device(), device()];
+  for (const { connection } of [phone, laptop]) await connected(connection);
+  assert.equal(phone.connection.isSignedIn(), true);
+  assert.equal(laptop.stored.userId, phone.stored.userId);
+
+  phone.connection.drop();
+  await connected(phone.connection);
+  assert.equal(phone.connection.isSignedIn(), true);
+  assert.equal(laptop.stored.userId, phone.stored.userId);
+  while (open.length) open.pop()!.close();
+  await stop();
+});
+
+for (const [what, getToken] of [
+  ['fails', () => Promise.reject(new Error('Auth0 is down'))],
+  ['never answers', () => new Promise<null>(() => undefined)],
+] as const) {
+  test(`when asking for the sign-in ${what}, somebody is a visitor and can take part`, async () => {
+    const { connection, stored } = page(null, { getToken, tokenTimeoutMs: 50 });
+    assert.equal((await connection.request('GET_QUESTIONS', null)).length, 4);
+    assert.equal(connection.isSignedIn(), false);
+    assert.ok(stored.userId);
+  });
+}
+
+test('a sign-in that arrives after the connection was lost does not disturb the next one', async () => {
+  const answers: ((token: null) => void)[] = [];
+  const { connection } = page(null, { getToken: () => new Promise(resolve => answers.push(resolve)), tokenTimeoutMs: 5000 });
+  await until(() => answers.length === 1, 'the first question');
+  connection.drop();
+  await until(() => answers.length === 2, 'the second question');
+  answers[0](null);
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(connection.isConnected(), false);
+  answers[1](null);
+  await connected(connection);
+});
 
 test('a refusal rejects with the reason and keeps the connection', async () => {
   const { connection } = page();

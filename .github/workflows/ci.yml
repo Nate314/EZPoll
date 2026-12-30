@@ -21,3 +21,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Nobody may be able to sign in to a published copy with the pretend sign-in of local ones
+      - run: docker build --tag app .
+      - run: docker cp "$(docker create app)":/app image
+      - run: npx --no check-published dist image # --no: never download a program of that name

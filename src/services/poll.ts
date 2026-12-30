@@ -56,9 +56,11 @@ export function createPoll(connection: Connection, sessionId: string, hostPartic
 
   function join(): void {
     joined = false;
-    connection.request('JOIN_SESSION', { sessionId }).then(({ isHost, state }) => {
+    connection.request('JOIN_SESSION', { sessionId }).then(({ isHost, state, answerId }) => {
       joined = true;
       update({ isHost, ...withState(state) });
+      // What they answered in another tab or on another device
+      if (answerId && view.selectedId === null) update({ selectedId: answerId });
       takePart();
       sendReveal();
     }, error => {

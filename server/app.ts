@@ -32,7 +32,7 @@ async function createApp({ distDir, signIn }: Config): Promise<{ app: express.Ex
   const app = express();
   app.disable('x-powered-by');
   const { domain, apiUrl } = usersConfig(signIn.USERS_CONFIG);
-  const headers = securityHeaders(`${issuerOf(domain)} ${apiUrl}/`);
+  const headers = securityHeaders([issuerOf(domain), ...(apiUrl && [`${apiUrl}/`])].join(' '));
   app.use((_req, res, next) => {
     res.set(headers);
     next();

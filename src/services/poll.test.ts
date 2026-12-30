@@ -8,10 +8,10 @@ import { socketUrl } from './socketUrl.ts';
 let server: TestServer;
 const cleanups: (() => void)[] = [];
 
-function visitor(): Connection {
-  let userId: string | null = null;
+// `stored` is what the tab remembers, for a second connection of the same visitor
+function visitor(stored: { userId: string | null } = { userId: null }): Connection {
   const connection = createConnection({
-    url: socketUrl('', server.url), loadUserId: () => userId, saveUserId: id => { userId = id; }, retryMs: 10,
+    url: socketUrl('', server.url), loadUserId: () => stored.userId, saveUserId: id => { stored.userId = id; }, retryMs: 10,
   });
   cleanups.push(() => connection.close());
   return connection;
@@ -83,6 +83,21 @@ test('a visitor whose connection drops is counted again with the same answer', a
   await shows(host, '0/1');
   await shows(host, '1/2');
   assert.equal(guest.view().selectedId, YES);
+});
+
+test('a poll that is opened a second time shows the answer that the visitor chose before', async () => {
+  const stored = { userId: null };
+  const first = visitor(stored);
+  const sessionId = await askQuestion(first, null, YES_NO);
+  const poll = open(first, sessionId);
+  await shows(poll, '0/1');
+  poll.select(NO);
+  await shows(poll, '1/1');
+  const second = open(visitor(stored), sessionId);
+  await shows(second, '1/1');
+  assert.equal(second.view().selectedId, NO);
+  poll.reveal();
+  await shows(second, 'results');
 });
 
 test('an answer chosen while the connection is down is sent once it is back', async () => {

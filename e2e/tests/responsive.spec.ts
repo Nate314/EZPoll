@@ -68,7 +68,7 @@ for (const scheme of THEMES) {
     test(`home screen has no overflow or overlap`, async ({ newActor }) => {
       const actor = await newActor({ colorScheme: scheme, viewport: MOBILE });
       await actor.openHome();
-      await expect(actor.page.locator('.theme-toggle')).toBeVisible();
+      await expect(actor.page.getByRole('button', { name: 'Sign in' })).toBeVisible();
       await expectCleanLayout(actor.page, MOBILE.width);
     });
 
