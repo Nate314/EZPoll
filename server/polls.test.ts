@@ -153,8 +153,8 @@ describe('the next question', () => {
 });
 
 test('unknown IDs and answers to another question are refused', () => {
-  assert.equal(polls.userExists(UNKNOWN), false);
-  assert.equal(polls.userExists(host), true);
+  assert.equal(polls.isVisitor(UNKNOWN), false);
+  assert.equal(polls.isVisitor(host), true);
   assert.throws(() => polls.state(UNKNOWN), refused('Session not found'));
   assert.throws(() => polls.createSession(host, UNKNOWN), refused('Question not found'));
   assert.throws(() => polls.nextQuestion(session, host, UNKNOWN), refused('Question not found'));
@@ -177,7 +177,7 @@ test('polls survive a restart: revealed results stay, and an open poll waits for
 
     const after = openDatabase(file);
     polls = createPolls(after);
-    assert.equal(polls.userExists(host), true);
+    assert.equal(polls.isVisitor(host), true);
     assert.equal(revealed(done).responses, 1);
     assert.equal(open(asked).participantCount, 0);
     after.close();

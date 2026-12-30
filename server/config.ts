@@ -7,6 +7,7 @@ export type Config = {
   allowedOrigins: string[]; // sites other than this server's own that may connect, such as the client on Firebase
   createLimitPerMinute: number; // new users, and new sessions, per address
   trustProxy: boolean; // exactly one proxy is in front, which adds the visitor's address to X-Forwarded-For
+  signIn: NodeJS.ProcessEnv; // the variables that decide whose sign-ins count; see openUsersAuth in @nathangawith/users/server
   heartbeatMs: number; // a connection that misses one ping is dropped at the next
 };
 
@@ -28,10 +29,11 @@ export function loadConfig(env: Partial<Record<string, string>>): Config {
   return {
     port: positive('PORT', env.PORT, 3000),
     databasePath: env.DATABASE_PATH || path.join(ROOT, 'data', 'ezpoll.sqlite'),
-    distDir: path.join(ROOT, 'dist'),
+    distDir: path.join(ROOT, env.DIST_DIR || 'dist'),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean),
     createLimitPerMinute: positive('CREATE_LIMIT_PER_MINUTE', env.CREATE_LIMIT_PER_MINUTE, 20),
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    signIn: { LOCAL_SIGN_IN: env.LOCAL_SIGN_IN, USERS_CONFIG: env.USERS_CONFIG, PUBLISHED: env.PUBLISHED },
     heartbeatMs: 15_000,
   };
 }

@@ -1,4 +1,5 @@
 import type { IncomingMessage, Server } from 'node:http';
+import type { UsersAuth } from '@nathangawith/users/server';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { isGuid } from '../shared/guid.ts';
 import { asRecord, SOCKET_PATH, UNKNOWN_USER, type Reply, type RequestType, type ServerMessage } from '../shared/messages.ts';
@@ -15,11 +16,13 @@ type Connection = {
   allowRequest: () => boolean;
   answeredPing: boolean;
   userId: string | null; // set once, by IDENTIFY
+  signedIn: boolean; // whether that is an account
   sessionId: string | null; // the session it hears about
 };
 
 type Fields = Record<string, unknown>;
-type Handlers = { [T in RequestType]: (connection: Connection, payload: unknown) => Reply<T> };
+// `auth0Id` is who is signed in, for IDENTIFY only
+type Handlers = { [T in RequestType]: (connection: Connection, payload: unknown, auth0Id: string | null) => Reply<T> };
 
 // Browsers always name the page's origin; scripts usually send none. The WebSocket handshake is not covered by CORS,
 // so without this any site could connect from a visitor's browser.
@@ -42,7 +45,7 @@ function guidField(payload: unknown, field: string): string {
   return value.toLowerCase(); // as the database has them; a link may arrive in capitals
 }
 
-export function attachSockets(server: Server, polls: Polls, config: Config): WebSocketServer {
+export function attachSockets(server: Server, polls: Polls, config: Config, auth: UsersAuth): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: SOCKET_PATH,
@@ -90,23 +93,40 @@ export function attachSockets(server: Server, polls: Polls, config: Config): Web
     connection.sessionId = sessionId;
   }
 
+  // Signing in is optional, so somebody whose sign-in cannot be checked now, such as while Auth0 is down, is a visitor
+  async function signedInAs(payload: unknown): Promise<string | null> {
+    const token = asRecord(payload)?.token;
+    if (typeof token !== 'string') return null;
+    try {
+      return (await auth.verify(token))?.id ?? null;
+    } catch (error) {
+      console.error('Could not check a sign-in:', error instanceof Error ? error.message : error);
+      return null;
+    }
+  }
+
   const handlers: Handlers = {
     PING: () => null,
 
-    IDENTIFY(connection, payload) {
+    IDENTIFY(connection, payload, auth0Id) {
       const wantsNew = asRecord(payload)?.userId === null;
       const known = wantsNew ? null : guidField(payload, 'userId');
       if (connection.userId !== null) {
         if (known !== connection.userId) throw new PollError('Already identified');
+      } else if (auth0Id !== null) {
+        connection.userId = polls.signIn(auth0Id, known);
+        connection.signedIn = true;
       } else if (known !== null) {
-        if (!polls.userExists(known)) throw new PollError(UNKNOWN_USER);
+        if (!polls.isVisitor(known)) throw new PollError(UNKNOWN_USER);
         connection.userId = known;
       } else {
         if (!allowNewUser(connection.address)) throw new PollError('Too many requests');
         connection.userId = polls.createUser();
       }
-      return { userId: connection.userId };
+      return { userId: connection.userId, ...(connection.signedIn && { signedIn: true }) };
     },
+
+    MY_POLLS: connection => polls.hostedBy(userOf(connection)),
 
     GET_QUESTIONS(connection) {
       userOf(connection);
@@ -125,7 +145,9 @@ export function attachSockets(server: Server, polls: Polls, config: Config): Web
     JOIN_SESSION(connection, payload) {
       const userId = userOf(connection);
       const sessionId = guidField(payload, 'sessionId');
-      const reply = { isHost: polls.isHost(sessionId, userId), state: polls.state(sessionId) };
+      const reply = {
+        isHost: polls.isHost(sessionId, userId), state: polls.state(sessionId), answerId: polls.answerOf(sessionId, userId),
+      };
       enterSession(connection, sessionId);
       return reply;
     },
@@ -166,7 +188,7 @@ export function attachSockets(server: Server, polls: Polls, config: Config): Web
     },
   };
 
-  function answer(connection: Connection, text: string): ServerMessage {
+  async function answer(connection: Connection, text: string): Promise<ServerMessage> {
     let message: Fields | null = null;
     try {
       message = asRecord(JSON.parse(text));
@@ -177,8 +199,10 @@ export function attachSockets(server: Server, polls: Polls, config: Config): Web
     if (!message || id === null) return refuse('Invalid request');
     const { type, payload } = message;
     if (typeof type !== 'string' || !Object.hasOwn(handlers, type)) return refuse('Unknown request');
+    // Only this request waits for anything, so all others are answered in their order
+    const auth0Id = type === 'IDENTIFY' ? await signedInAs(payload) : null;
     try {
-      return { type: 'REPLY', id, payload: handlers[type as RequestType](connection, payload) };
+      return { type: 'REPLY', id, payload: handlers[type as RequestType](connection, payload, auth0Id) };
     } catch (error) {
       if (error instanceof PollError) return refuse(error.message);
       console.error(`Error handling ${type}:`, error);
@@ -189,11 +213,11 @@ export function attachSockets(server: Server, polls: Polls, config: Config): Web
   wss.on('connection', (ws, request) => {
     const connection: Connection = {
       ws, address: addressOf(request, config.trustProxy), allowRequest: createRateLimit(REQUESTS.max, REQUESTS.windowMs),
-      answeredPing: true, userId: null, sessionId: null,
+      answeredPing: true, userId: null, signedIn: false, sessionId: null,
     };
     connections.add(connection);
     ws.on('pong', () => { connection.answeredPing = true; });
-    ws.on('message', data => send(connection, answer(connection, String(data))));
+    ws.on('message', data => void answer(connection, String(data)).then(message => send(connection, message)));
     // Without a listener an oversized or malformed frame would crash the process; ws closes the connection itself
     ws.on('error', error => console.error('WebSocket error:', error.message));
     ws.on('close', () => {

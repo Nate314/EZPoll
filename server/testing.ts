@@ -14,7 +14,7 @@ export type TestServer = { url: string; port: number; stop(): Promise<void> };
 // The real server on a free port (or `port`), with its polls in memory
 export async function startServer(overrides: Partial<Config> = {}): Promise<TestServer> {
   const config = { ...loadConfig({}), port: 0, databasePath: ':memory:', createLimitPerMinute: 1000, ...overrides };
-  const app = createServer(config);
+  const app = await createServer(config);
   await new Promise<void>(resolve => app.server.listen(config.port, '127.0.0.1', resolve));
   const { port } = app.server.address() as AddressInfo;
   return { url: `http://127.0.0.1:${port}`, port, stop: app.close };

@@ -1,4 +1,4 @@
-import type { Question, SessionState } from './types.ts';
+import type { HostedPoll, Question, SessionState } from './types.ts';
 
 // The path the server listens on for WebSocket connections
 export const SOCKET_PATH = '/ws';
@@ -10,14 +10,20 @@ export const UNKNOWN_SESSION = 'Session not found';
 // Each request with what it sends and what it is answered with.
 //
 // A connection starts with IDENTIFY and is that user until it closes, so no other request names a user. A user ID is a
-// secret (whoever has it can act as that user): it is only ever sent to its own user, never in a SessionState.
+// secret (whoever has it can act as that user, unless they signed in): it is only ever sent to its own user, never in a
+// SessionState.
 export type Requests = {
-  // null asks for a new user
-  IDENTIFY: { payload: { userId: string | null }; reply: { userId: string } };
+  // null asks for a new user. With the access token of somebody who is signed in, the connection is their account, and what
+  // `userId` hosted becomes theirs. `signedIn` is missing when nobody is, or when that could not be checked. An older server
+  // knows neither, and nobody is signed in there.
+  IDENTIFY: { payload: { userId: string | null; token?: string | null }; reply: { userId: string; signedIn?: true } };
+  // The polls that this user hosts, the newest first
+  MY_POLLS: { payload: null; reply: HostedPoll[] };
   GET_QUESTIONS: { payload: null; reply: Question[] };
   CREATE_SESSION: { payload: { questionId: string }; reply: { sessionId: string } };
-  // Starts the SESSION_STATE updates. It does not make the user a participant: PARTICIPATE and ANSWER do
-  JOIN_SESSION: { payload: { sessionId: string }; reply: { isHost: boolean; state: SessionState } };
+  // Starts the SESSION_STATE updates. It does not make the user a participant: PARTICIPATE and ANSWER do. `answerId` is what
+  // they answered in this round, maybe on another device. An older server leaves it out
+  JOIN_SESSION: { payload: { sessionId: string }; reply: { isHost: boolean; state: SessionState; answerId?: string | null } };
 
   // About the session this connection joined
   PARTICIPATE: { payload: null; reply: null };
