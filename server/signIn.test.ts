@@ -69,12 +69,18 @@ describe('somebody who is signed in', () => {
     await laptop.client.ok('REVEAL', { questionId: YES_NO });
   });
 
-  test('counts once, and hears on the second device what they answered on the first', async () => {
+  test('counts once, and every device hears what they answered, but nobody else does', async () => {
     const [phone, laptop, host] = [await signedIn('ada'), await signedIn('ada'), await visitor()];
     const { sessionId } = await host.client.ok('CREATE_SESSION', { questionId: YES_NO });
-    assert.equal((await phone.client.ok('JOIN_SESSION', { sessionId })).answerId, null);
+    const alone = await phone.client.ok('JOIN_SESSION', { sessionId });
+    assert.deepEqual([alone.mine, alone.elsewhere], [{ counted: false, answerId: null }, false]);
     await phone.client.ok('ANSWER', { answerId: NO });
-    assert.equal((await laptop.client.ok('JOIN_SESSION', { sessionId })).answerId, NO);
+    const second = await laptop.client.ok('JOIN_SESSION', { sessionId });
+    assert.deepEqual([second.mine, second.elsewhere], [{ counted: true, answerId: NO }, true]);
+    await phone.client.ok('ANSWER', { answerId: YES });
+    await until(() => laptop.client.mine?.answerId === YES, 'the new answer');
+    await until(() => host.client.states.length >= 2, 'the updates');
+    assert.deepEqual(host.client.mine, { counted: false, answerId: null });
     await laptop.client.ok('PARTICIPATE', null);
     await until(() => counts(host.client) === '1/1', 'one participant');
   });
@@ -129,13 +135,13 @@ describe('without a sign-in', () => {
     assert.deepEqual(await (await connect()).ok('IDENTIFY', { userId, token: null }), { userId });
   });
 
-  test('a sign-in that cannot be checked makes a visitor, so people can vote while Auth0 is down', async () => {
+  test('a sign-in that cannot be checked makes a visitor and says so, so people can vote while Auth0 is down', async () => {
     const gone = await startFakeAuth0();
     const token = await gone.token();
     await gone.close();
     const { url } = await start({ signIn: { USERS_CONFIG: JSON.stringify(gone.config) } });
     const reply = await (await connect(url)).ok('IDENTIFY', { userId: null, token });
-    assert.equal(reply.signedIn, undefined);
+    assert.equal(reply.signedIn, false);
   });
 });
 
@@ -198,5 +204,5 @@ test('the answer of a revealed poll is still known when somebody comes back', as
   await ada.client.ok('JOIN_SESSION', { sessionId });
   await ada.client.ok('ANSWER', { answerId: YES });
   await host.client.ok('REVEAL', { questionId: YES_NO });
-  assert.equal((await (await signedIn('ada')).client.ok('JOIN_SESSION', { sessionId })).answerId, YES);
+  assert.equal((await (await signedIn('ada')).client.ok('JOIN_SESSION', { sessionId })).mine?.answerId, YES);
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { startServer, FIBONACCI, NO, UNKNOWN, until, YES, YES_NO, type TestServer } from '../../server/testing.ts';
 import { ConnectionLost, createConnection, type Connection } from './connection.ts';
-import { askQuestion, createPoll, type Poll } from './poll.ts';
+import { askQuestion, createPoll, type Poll, type RememberedAnswer } from './poll.ts';
 import { socketUrl } from './socketUrl.ts';
 
 let server: TestServer;
@@ -17,8 +17,8 @@ function visitor(stored: { userId: string | null } = { userId: null }): Connecti
   return connection;
 }
 
-function open(connection: Connection, sessionId: string, participating = true): Poll {
-  const poll = createPoll(connection, sessionId, participating);
+function open(connection: Connection, sessionId: string, participating = true, remembered: RememberedAnswer | null = null): Poll {
+  const poll = createPoll(connection, sessionId, participating, remembered);
   cleanups.push(poll.start());
   return poll;
 }
@@ -98,6 +98,91 @@ test('a poll that is opened a second time shows the answer that the visitor chos
   assert.equal(second.view().selectedId, NO);
   poll.reveal();
   await shows(second, 'results');
+});
+
+// Two devices of one person, who hosts the poll that they are in
+async function twoDevices() {
+  const stored = { userId: null };
+  const phoneConnection = visitor(stored);
+  await until(() => phoneConnection.isConnected(), 'the first connection');
+  const laptopConnection = visitor(stored);
+  const sessionId = await askQuestion(phoneConnection, null, YES_NO);
+  const phone = open(phoneConnection, sessionId);
+  await shows(phone, '0/1');
+  return { sessionId, phone, phoneConnection, laptopConnection };
+}
+
+async function connectAgain(connection: Connection): Promise<void> {
+  connection.drop();
+  await until(() => connection.isConnected(), 'the connection');
+  await connection.request('PING', null);
+  await connection.request('PING', null); // what the page sent after joining has been answered too
+}
+
+test('an answer that is changed on one device changes on the other, which does not bring the old one back', async () => {
+  const { sessionId, phone, laptopConnection } = await twoDevices();
+  const laptop = open(laptopConnection, sessionId);
+  phone.select(YES);
+  await until(() => laptop.view().selectedId === YES, 'the first answer');
+  phone.select(NO);
+  await until(() => laptop.view().selectedId === NO, 'the second answer');
+
+  laptopConnection.drop();
+  phone.select(YES); // while the other one is away
+  await connectAgain(laptopConnection);
+  assert.equal(laptop.view().selectedId, YES);
+  phone.reveal();
+  await shows(laptop, 'results');
+  const { state } = laptop.view();
+  assert.deepEqual(state?.revealed && state.results.map(result => result.count), [1, 0]);
+});
+
+test('an answer chosen while the connection is down counts more than an older one from another device', async () => {
+  const { sessionId, phone, laptopConnection } = await twoDevices();
+  const laptop = open(laptopConnection, sessionId);
+  phone.select(YES);
+  await until(() => laptop.view().selectedId === YES, 'the first answer');
+  laptopConnection.drop();
+  laptop.select(NO);
+  await until(() => phone.view().selectedId === NO, 'the answer from the laptop');
+});
+
+test('whether a host counts is the same on all their devices', async () => {
+  const { sessionId, phone, phoneConnection, laptopConnection } = await twoDevices();
+  phone.setParticipating(false);
+  await shows(phone, '0/0');
+  const laptop = open(laptopConnection, sessionId);
+  await until(() => laptop.view().isHost, 'the laptop');
+  await laptopConnection.request('PING', null);
+  assert.equal(laptop.view().participating, false);
+  assert.equal(counts(phone), '0/0');
+
+  laptop.setParticipating(true);
+  laptop.select(YES);
+  await shows(phone, '1/1');
+  await until(() => phone.view().participating && phone.view().selectedId === YES, 'the same on the phone');
+  await connectAgain(phoneConnection);
+  assert.equal(counts(laptop), '1/1');
+  assert.equal(laptop.view().selectedId, YES);
+
+  phone.setParticipating(false);
+  await until(() => !laptop.view().participating, 'the laptop to follow');
+  assert.equal(laptop.view().selectedId, null);
+  await askQuestion(phoneConnection, sessionId, FIBONACCI);
+  await until(() => laptop.view().state?.question.id === FIBONACCI, 'the next question');
+  await laptopConnection.request('PING', null);
+  assert.equal(counts(laptop), '0/0');
+});
+
+test('an answer that the page remembers is given again after the page was loaded again, but not in another round', async () => {
+  const { sessionId, host, hostConnection } = await createSession();
+  open(visitor(), sessionId, true, { round: host.view().state!.round, answerId: YES });
+  await shows(host, '1/3');
+  await askQuestion(hostConnection, sessionId, YES_NO);
+  await shows(host, '0/3');
+  const late = open(visitor(), sessionId, true, { round: 1, answerId: YES });
+  await shows(host, '0/4');
+  assert.equal(late.view().selectedId, null);
 });
 
 test('an answer chosen while the connection is down is sent once it is back', async () => {

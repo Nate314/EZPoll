@@ -83,6 +83,30 @@ for (const [what, getToken] of [
   });
 }
 
+test('a sign-in that could not be checked is tried again', async () => {
+  let down = true;
+  const auth0 = await startFakeAuth0();
+  open.push(auth0);
+  const { url, stop } = await startServer({ signIn: { USERS_CONFIG: JSON.stringify(auth0.config) } });
+  const { connection } = page(null, {
+    url: socketUrl('', url), recheckMs: 30, getToken: async () => (down ? Promise.reject(new Error('no network')) : auth0.token()),
+  });
+  await connected(connection);
+  assert.equal(connection.isSignedIn(), false);
+  down = false;
+  await until(() => connection.isSignedIn(), 'the sign-in');
+  while (open.length) open.pop()!.close();
+  await stop();
+});
+
+test('nobody is asked again when nobody is signed in', async () => {
+  let asked = 0;
+  const { connection } = page(null, { recheckMs: 10, getToken: async () => { asked++; return null; } });
+  await connected(connection);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(asked, 1);
+});
+
 test('a sign-in that arrives after the connection was lost does not disturb the next one', async () => {
   const answers: ((token: null) => void)[] = [];
   const { connection } = page(null, { getToken: () => new Promise(resolve => answers.push(resolve)), tokenTimeoutMs: 5000 });

@@ -1,6 +1,6 @@
 import { WebSocket } from 'ws';
 import { SOCKET_PATH, type Payload, type Reply, type RequestType, type ServerMessage } from '../shared/messages.ts';
-import type { SessionState } from '../shared/types.ts';
+import type { Mine, SessionState } from '../shared/types.ts';
 
 type Answered = Extract<ServerMessage, { type: 'REPLY' | 'ERROR' }>;
 
@@ -8,6 +8,7 @@ type Answered = Extract<ServerMessage, { type: 'REPLY' | 'ERROR' }>;
 export class TestClient {
   readonly ws: WebSocket;
   readonly states: SessionState[] = [];
+  mine: Mine | undefined; // of the latest state
   readonly received: string[] = [];
   private nextId = 1;
   private readonly waiting = new Map<number | null, (message: Answered) => void>();
@@ -18,8 +19,10 @@ export class TestClient {
     this.ws.on('message', data => {
       this.received.push(String(data));
       const message = JSON.parse(String(data)) as ServerMessage;
-      if (message.type === 'SESSION_STATE') this.states.push(message.payload);
-      else this.waiting.get(message.id)?.(message);
+      if (message.type === 'SESSION_STATE') {
+        this.states.push(message.payload);
+        this.mine = message.mine;
+      } else this.waiting.get(message.id)?.(message);
     });
   }
 

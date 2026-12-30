@@ -4,7 +4,7 @@ Website to make live polls easy. A host picks a question type and shares a link;
 the results.
 
 Nobody has to sign in. Whoever does, with the button in the corner, is the same visitor on every device: they can go on hosting
-from another one, count once, and find the polls they host on the home page. A poll that they started before signing in becomes
+from another one, count once with the answer they gave last, and find the polls they host on the home page. A poll that they started before signing in becomes
 theirs. The theme is in the same menu; without signing in, the page follows the device.
 
 EZPoll is one TypeScript package: a React client, an Express and WebSocket server that keeps polls in SQLite, and the types
@@ -137,7 +137,8 @@ when the server is up.
 - Session IDs and the user IDs of visitors are secrets: whoever has a session ID can join that poll (it is the invite link), and
   whoever has a visitor's ID can act as that visitor. The server sends a user ID to its own user only.
 - The ID of somebody who signed in is not enough to act as them. That takes an access token from Auth0, and the server keeps
-  nothing about them but their ID there. While Auth0 cannot be reached, everybody is a visitor.
+  nothing about them but their ID there. While Auth0 cannot be reached, everybody is a visitor. The page then
+  tries again every 30 seconds.
 - A connection acts as one user. Showing results and moving on are checked against the poll's host on the server.
 - The WebSocket is refused with a 403 for pages of other sites, except those in `ALLOWED_ORIGINS`.
 - On Firebase, the content security policy lets the page connect to any `https` and `wss` address, because the server can move.

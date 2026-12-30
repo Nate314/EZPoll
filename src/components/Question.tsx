@@ -3,7 +3,7 @@ import type { OpenState, RevealedState } from '../../shared/types.ts';
 import { navigate } from '../router.ts';
 import { useConnection } from '../services/connectionContext.ts';
 import { createPoll, type Poll, type PollView } from '../services/poll.ts';
-import { loadHostParticipates, saveHostParticipates, saveSessionId, useSessionId } from '../services/session.ts';
+import { loadAnswer, loadHostParticipates, saveAnswer, saveHostParticipates, saveSessionId, useSessionId } from '../services/session.ts';
 
 const optionClass = (selected: boolean) => (selected ? 'btnselected' : undefined);
 
@@ -18,11 +18,15 @@ export function Question() {
 
 function CurrentPoll({ sessionId }: { sessionId: string }) {
   const connection = useConnection();
-  const [poll] = useState(() => createPoll(connection, sessionId, loadHostParticipates()));
+  const [poll] = useState(() => createPoll(connection, sessionId, loadHostParticipates(), loadAnswer(sessionId)));
   const view = useSyncExternalStore(poll.subscribe, poll.view);
-  const { state, gone } = view;
+  const { state, gone, selectedId } = view;
+  const round = state?.round;
 
   useEffect(() => poll.start(), [poll]);
+  useEffect(() => {
+    if (round !== undefined) saveAnswer(sessionId, round, selectedId);
+  }, [sessionId, round, selectedId]);
   useEffect(() => {
     if (gone) saveSessionId(null);
   }, [gone]);

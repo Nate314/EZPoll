@@ -11,6 +11,7 @@ export function MyPolls() {
 
   useEffect(() => connection.onConnected(() => {
     if (connection.isSignedIn()) connection.request('MY_POLLS', null).then(setPolls, () => undefined);
+    else setPolls([]); // signed out, maybe in another tab
   }), [connection]);
 
   if (polls.length === 0) return null;

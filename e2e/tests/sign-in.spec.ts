@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, WebSocketRoute } from '@playwright/test';
 import type { Actor } from '../support/actor.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -10,10 +10,12 @@ test('@smoke somebody who signs in during a poll keeps it, and goes on hosting o
   const name = person('Host');
   const poll = await createPoll('Yes/No');
   const guest = await poll.join();
+  await poll.host.answer('Yes');
+  await guest.expectCounts(1, 2);
   await poll.host.signIn(name);
   await poll.host.waitForQuestion();
   await expect(poll.host.showResultsButton()).toBeVisible();
-  await poll.host.answer('Yes');
+  await expect(poll.host.page.locator('.btnselected')).toHaveText('Yes'); // the vote is still there
   await guest.expectCounts(1, 2);
 
   const laptop = await newActor({ identity: 'none' });
@@ -38,6 +40,44 @@ test('two tabs of one person count once', async ({ createPoll }) => {
   await second.goto(poll.inviteUrl);
   await expect(second.locator('.question-view h1')).toBeVisible();
   await poll.host.expectCounts(0, 2);
+});
+
+test('New Poll after a look at an old one leaves its results alone', async ({ createPoll }) => {
+  const { host } = await createPoll('Yes/No');
+  await host.signIn(person('Again'));
+  await host.waitForQuestion();
+  await host.answer('Yes');
+  await host.showResults();
+  await host.openHome();
+  await myPolls(host.page).getByRole('link').click();
+  await host.waitForQuestion();
+  await host.expectResults([['Yes', 1], ['No', 0]]);
+  await host.createPollViaUi('Fibonacci');
+
+  await host.openHome();
+  await expect(myPolls(host.page)).toHaveText([/^Fibonacci/, /^Yes\/No/]);
+  await myPolls(host.page).getByRole('link').last().click();
+  await host.expectResults([['Yes', 1], ['No', 0]]);
+});
+
+test('signing out in one tab takes the polls off the other', async ({ createPoll }) => {
+  const { host } = await createPoll('Yes/No');
+  await host.signIn(person('Two tabs'));
+  let socket: WebSocketRoute | undefined;
+  await host.page.routeWebSocket(/\/ws$/, route => {
+    route.connectToServer();
+    socket = route;
+  });
+  await host.openHome();
+  await expect(myPolls(host.page)).toHaveCount(1);
+  const other = await host.context.newPage();
+  await other.goto(`${host.baseUrl}/home`);
+  await other.getByRole('button', { name: /^Account: / }).click();
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  // The first tab hears of it when it connects again
+  await socket!.close();
+  await expect(myPolls(host.page)).toHaveCount(0);
 });
 
 test('after signing out, the polls are gone and somebody else can start afresh', async ({ createPoll }) => {

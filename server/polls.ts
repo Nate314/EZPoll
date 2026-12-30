@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { UNKNOWN_SESSION } from '../shared/messages.ts';
-import type { Answer, AnswerResult, HostedPoll, Question, SessionState } from '../shared/types.ts';
+import type { Answer, AnswerResult, HostedPoll, Mine, Question, SessionState } from '../shared/types.ts';
 
 // A request that is refused; the message is meant for the person who asked
 export class PollError extends Error {
@@ -107,9 +107,10 @@ export function createPolls(db: DatabaseSync) {
     // Every session of this host, the newest first
     hostedBy: (userId: string): HostedPoll[] => selectHosted.all(userId) as HostedPoll[],
 
-    // What the user answered in the current round, if anything
-    answerOf: (sessionId: string, userId: string): string | null =>
-      (selectResponse.get(sessionId, userId) as { answer_id: string | null } | undefined)?.answer_id ?? null,
+    mine(sessionId: string, userId: string): Mine {
+      const response = selectResponse.get(sessionId, userId) as { answer_id: string | null } | undefined;
+      return { counted: response !== undefined, answerId: response?.answer_id ?? null };
+    },
 
     isHost: (sessionId: string, userId: string): boolean => sessionOf(sessionId).host_id === userId,
 
