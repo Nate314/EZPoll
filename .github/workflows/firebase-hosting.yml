@@ -1,6 +1,6 @@
 # Deploys the client to Firebase Hosting through the shared workflow; see Nate314/deployment-templates.
 # The server is where the list at users.nathangawith.com/api/backends says that it is. The other address is for visitors who
-# come for the first time while that list does not answer. Machine setup: Nate314/home-backends.
+# come for the first time while that list does not answer: the machine at Google, set up in Nate314/home-backends.
 name: Deploy to Firebase Hosting
 on:
   push:
@@ -17,5 +17,5 @@ jobs:
       build-command: |
         npm ci && npm run build
         printf '{"api_url": "%s", "backend_list": "%s"}\n' \
-          "https://nathangawith-com-backend.tail25899d.ts.net/ezpoll" \
+          "https://ezpoll.backends.nathangawith.com" \
           "https://users.nathangawith.com/api/backends" > dist/config.json
