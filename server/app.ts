@@ -6,7 +6,7 @@ import { openDatabase } from './database.ts';
 import { createPolls } from './polls.ts';
 import { attachSockets } from './sockets.ts';
 
-// firebase.json sends the same headers for the client it hosts, plus the server's address in connect-src
+// firebase.json sends the same headers for the client it hosts, but lets it connect to any server
 const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
     "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
@@ -33,11 +33,12 @@ function createApp({ distDir }: Config): express.Express {
     next();
   });
 
+  // Its name is for whoever moves the server: other apps answer here too
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, app: 'ezpoll' });
   });
 
-  // Where the client finds the server: here. The Firebase workflow writes its own config.json with the server's address
+  // Where the client finds the server: here. The Firebase workflow writes its own config.json, with a list that says where
   app.get('/config.json', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ api_url: '' });
   });

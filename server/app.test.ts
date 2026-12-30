@@ -57,7 +57,7 @@ describe('the client', () => {
 test('the health check answers', async () => {
   const response = await get('/api/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(await response.json(), { ok: true, app: 'ezpoll' });
 });
 
 for (const url of ['/', '/home', '/config.json', '/assets/index-abc123.js', '/missing.js', '/api/health', '/%']) {
@@ -89,6 +89,9 @@ test('settings come from the environment, with defaults', () => {
   const set = loadConfig({ PORT: '8080', ALLOWED_ORIGINS: 'https://a.example, http://b.example,', CREATE_LIMIT_PER_MINUTE: '5', DATABASE_PATH: '/x/y.sqlite' });
   assert.deepEqual([set.port, set.allowedOrigins, set.createLimitPerMinute, set.databasePath],
     [8080, ['https://a.example', 'http://b.example'], 5, '/x/y.sqlite']);
+  assert.deepEqual([defaults, loadConfig({ TRUST_PROXY: '' }), loadConfig({ TRUST_PROXY: '1' })].map(({ trustProxy }) => trustProxy),
+    [false, false, true]);
+  assert.throws(() => loadConfig({ TRUST_PROXY: 'yes' }), /TRUST_PROXY/);
   assert.throws(() => loadConfig({ PORT: 'abc' }), /PORT/);
   assert.throws(() => loadConfig({ CREATE_LIMIT_PER_MINUTE: '-1' }), /CREATE_LIMIT_PER_MINUTE/);
 });
