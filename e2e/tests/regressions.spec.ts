@@ -151,15 +151,15 @@ test.describe('participant count follows socket disconnects', () => {
     await expect(poll.host.showResultsButton()).toBeVisible();
   });
 
-  test('a participant who answered and reloads keeps the answered count consistent', async ({ createPoll }) => {
+  test('a participant who answered and reloads keeps their answer and is not counted twice', async ({ createPoll }) => {
     const poll = await createPoll('Yes/No');
     const participant = await poll.join();
     await participant.answer('Yes');
     await poll.host.expectCounts(1, 2);
     await participant.page.reload();
     await participant.waitForQuestion();
-    // The reload starts a fresh answer (nothing selected), so the answer is cleared, not doubled.
-    await poll.host.expectCounts(0, 2);
+    await expect(participant.page.locator('.btnselected')).toHaveText('Yes');
+    await poll.host.expectCounts(1, 2);
   });
 
   test('closing the host page lowers the count seen by participants', async ({ createPoll }) => {

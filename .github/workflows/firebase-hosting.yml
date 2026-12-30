@@ -15,7 +15,9 @@ jobs:
     with:
       node-version-file: .nvmrc
       build-command: |
-        npm ci && npm run build
-        printf '{"api_url": "%s", "backend_list": "%s"}\n' \
-          "https://ezpoll.backends.nathangawith.com" \
-          "https://users.nathangawith.com/api/backends" > dist/config.json
+        set -e # so that nothing is published when a step fails
+        npm ci
+        npm run build
+        npx --no check-published dist
+        printf '{"api_url": "%s", "find_backend": true}\n' \
+          "https://ezpoll.backends.nathangawith.com" > dist/config.json

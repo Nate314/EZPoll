@@ -1,6 +1,7 @@
 # Starts this project through the shared launcher, the git submodule in ./compose-launcher
 # (https://github.com/Nate314/compose-launcher). The ports and printed URLs are in run.conf.
 # No param() block on purpose: $args keeps compose flags such as -d intact.
+#   .\run.ps1 -LocalSignIn   a copy that takes any username and password, for this computer only
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (-not (Test-Path compose-launcher/run.ps1)) {
@@ -10,5 +11,12 @@ if (-not (Test-Path compose-launcher/run.ps1)) {
         exit 1
     }
 }
-& ./compose-launcher/run.ps1 @args
+$launcherArgs = @($args | Where-Object { $_ -ne '-LocalSignIn' })
+$before = $env:LOCAL_SIGN_IN
+try {
+    if ($launcherArgs.Count -lt $args.Count) { $env:LOCAL_SIGN_IN = '1' }
+    & ./compose-launcher/run.ps1 @launcherArgs
+} finally {
+    $env:LOCAL_SIGN_IN = $before # which would otherwise stay in this window
+}
 exit $LASTEXITCODE

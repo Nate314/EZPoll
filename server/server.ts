@@ -2,7 +2,7 @@ import { createServer } from './app.ts';
 import { loadConfig } from './config.ts';
 
 const config = loadConfig(process.env);
-const { server, close } = createServer(config);
+const { server, close } = await createServer(config);
 
 server.listen(config.port, () => console.log(`EZPoll is listening on port ${config.port}`));
 

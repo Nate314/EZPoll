@@ -7,16 +7,17 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "vite",
-    "dev:server": "node --watch server/server.ts",
+    "dev": "node scripts/local.ts dev",
     "typecheck": "tsc -b",
     "build": "npm run typecheck && vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "start": "npm run build && node server/server.ts",
+    "start:local": "npm run typecheck && node scripts/local.ts",
     "test": "node --test \"server/**/*.test.ts\" \"src/**/*.test.ts\"",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run typecheck && playwright test"
   },
   "dependencies": {
+    "@nathangawith/users": "file:vendor/nathangawith-users-0.2.0.tgz",
     "express": "^5.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@nathangawith/users-local": "file:vendor/nathangawith-users-local-0.2.0.tgz",
     "@playwright/test": "^1.66.1",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",

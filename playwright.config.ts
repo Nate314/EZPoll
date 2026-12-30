@@ -16,9 +16,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Serves dist/, so build first (npm run test:e2e does)
+  // Builds the page too, with the pretend sign-in
   webServer: process.env.BASE_URL ? undefined : {
-    command: 'node server/server.ts',
+    command: 'node scripts/local.ts',
     url: `${config.baseUrl}/api/health`,
     env: {
       PORT: String(PORT),

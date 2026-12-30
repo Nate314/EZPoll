@@ -12,6 +12,15 @@
   --color-text-muted: #64748b;
   --color-border: #e2e8f0;
   --color-danger: #ef4444;
+  color-scheme: light;
+
+  /* The account menu */
+  --ngw-surface: var(--color-surface);
+  --ngw-text: var(--color-text);
+  --ngw-muted: var(--color-text-muted);
+  --ngw-border: var(--color-border);
+  --ngw-accent: var(--color-primary-dark);
+  --ngw-accent-text: #ffffff;
 
   /* Spacing */
   --space-xs: 0.5rem;
@@ -26,28 +35,7 @@
   --shadow-card-hover: 0 8px 24px rgba(30, 41, 59, 0.12), 0 2px 6px rgba(30, 41, 59, 0.08);
 }
 
-/* Dark palette values, shared by the system-preference fallback and the
-   explicit override below. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --color-primary: #818cf8;
-    --color-primary-dark: #6366f1;
-    --color-primary-light: #a5b4fc;
-    --color-accent: #22d3ee;
-    --color-bg-start: #0f172a;
-    --color-bg-end: #1e293b;
-    --color-surface: #1e293b;
-    --color-chrome-bg: rgba(15, 23, 42, 0.85);
-    --color-text: #e2e8f0;
-    --color-text-muted: #94a3b8;
-    --color-border: #334155;
-    --color-danger: #f87171;
-    --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
-    --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
-  }
-}
-
-/* Explicit user override, set via the toggle and persisted in localStorage. */
+/* The library of nathangawith-users always sets data-theme: the choice of whoever is signed in, or else what the device has */
 :root[data-theme="dark"] {
   --color-primary: #818cf8;
   --color-primary-dark: #6366f1;
@@ -61,6 +49,9 @@
   --color-text-muted: #94a3b8;
   --color-border: #334155;
   --color-danger: #f87171;
+  color-scheme: dark;
+  --ngw-accent: var(--color-primary);
+  --ngw-accent-text: #0f172a;
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
   --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
@@ -80,11 +71,11 @@ html {
   min-height: 100vh;
   background: linear-gradient(135deg, var(--color-bg-start), var(--color-bg-end));
   color: var(--color-text);
-  color-scheme: light dark;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-button {
+/* Of the screens and the footer only, as the account menu and its forms have their own look */
+:where(main, footer) button {
   min-width: 240px;
   width: 90%;
   max-width: 400px;
@@ -100,25 +91,25 @@ button {
   box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
-button:hover {
+:where(main, footer) button:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(79, 70, 229, 0.32);
 }
-button:active {
+:where(main, footer) button:active {
   transform: translateY(0);
   box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
 }
-button:focus-visible {
+:where(main, footer) button:focus-visible {
   outline: 3px solid var(--color-primary-light);
   outline-offset: 2px;
 }
-button:disabled {
+:where(main, footer) button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;
 }
 
-input {
+:where(main) input {
   width: 90%;
   max-width: 400px;
   height: 50px;
@@ -131,7 +122,7 @@ input {
   border-radius: var(--radius-sm);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-input:focus {
+:where(main) input:focus {
   outline: none;
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
@@ -176,24 +167,6 @@ h2 {
   font-size: 1.1rem;
 }
 
-.theme-toggle {
-  min-width: unset;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  padding: 0;
-  font-size: 1.2rem;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  box-shadow: none;
-}
-
 .router-view {
   width: 100vw;
   flex: 1 1 auto;
@@ -213,7 +186,7 @@ h2 {
 }
 
 @media (max-width: 480px) {
-  button, input {
+  :where(main, footer) button, :where(main) input {
     width: 100%;
     max-width: 100%;
   }
@@ -258,6 +231,30 @@ h2 {
   border-left: 4px solid var(--color-danger);
   padding-left: var(--space-sm);
   text-align: left;
+}
+.my-polls ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.my-polls a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-sm);
+  padding: var(--space-sm);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.my-polls a:hover {
+  text-decoration: underline;
+}
+.my-polls time {
+  color: var(--color-text-muted);
+  font-weight: 400;
 }
 .option-list {
   display: flex;

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { UNKNOWN_SESSION } from '../shared/messages.ts';
-import type { Answer, AnswerResult, Question, SessionState } from '../shared/types.ts';
+import type { Answer, AnswerResult, HostedPoll, Mine, Question, SessionState } from '../shared/types.ts';
 
 // A request that is refused; the message is meant for the person who asked
 export class PollError extends Error {
@@ -18,10 +18,18 @@ export function createPolls(db: DatabaseSync) {
   const selectQuestions = db.prepare('SELECT id, description FROM questions ORDER BY sort_order');
   const selectAnswers = db.prepare('SELECT id, description FROM answers WHERE question_id = ? ORDER BY sort_order');
   const selectAnswer = db.prepare('SELECT 1 FROM answers WHERE id = ? AND question_id = ?');
-  const selectUser = db.prepare('SELECT 1 FROM users WHERE id = ?');
+  const selectVisitor = db.prepare('SELECT 1 FROM users WHERE id = ? AND id NOT IN (SELECT user_id FROM accounts)');
+  const selectAccount = db.prepare('SELECT user_id FROM accounts WHERE auth0_id = ?');
+  const insertAccount = db.prepare('INSERT INTO accounts (auth0_id, user_id) VALUES (?, ?)');
+  const moveSessions = db.prepare('UPDATE sessions SET host_id = ? WHERE host_id = ?');
+  // By rowid, because sessions from before there were accounts have no date
+  const selectHosted = db.prepare(
+    'SELECT s.id AS sessionId, q.description AS question, s.created_at AS createdAt FROM sessions s ' +
+    'JOIN questions q ON q.id = s.question_id WHERE s.host_id = ? ORDER BY s.rowid DESC'
+  );
   const insertUser = db.prepare('INSERT INTO users (id) VALUES (?)');
   const selectSession = db.prepare('SELECT id, host_id, question_id, round, revealed FROM sessions WHERE id = ?');
-  const insertSession = db.prepare('INSERT INTO sessions (id, host_id, question_id) VALUES (?, ?, ?)');
+  const insertSession = db.prepare('INSERT INTO sessions (id, host_id, question_id, created_at) VALUES (?, ?, ?, ?)');
   const revealSession = db.prepare('UPDATE sessions SET revealed = 1 WHERE id = ?');
   const askQuestion = db.prepare('UPDATE sessions SET question_id = ?, round = round + 1, revealed = 0 WHERE id = ?');
   const insertParticipant = db.prepare('INSERT OR IGNORE INTO responses (session_id, user_id) VALUES (?, ?)');
@@ -29,6 +37,7 @@ export function createPolls(db: DatabaseSync) {
     'INSERT INTO responses (session_id, user_id, answer_id) VALUES (?, ?, ?) ' +
     'ON CONFLICT (session_id, user_id) DO UPDATE SET answer_id = excluded.answer_id'
   );
+  const selectResponse = db.prepare('SELECT answer_id FROM responses WHERE session_id = ? AND user_id = ?');
   const deleteResponse = db.prepare('DELETE FROM responses WHERE session_id = ? AND user_id = ?');
   const deleteResponses = db.prepare('DELETE FROM responses WHERE session_id = ?');
   const countResponses = db.prepare(
@@ -59,22 +68,48 @@ export function createPolls(db: DatabaseSync) {
     return session;
   }
 
-  return {
-    createUser(): string {
-      const id = randomUUID();
-      insertUser.run(id);
-      return id;
-    },
+  function createUser(): string {
+    const id = randomUUID();
+    insertUser.run(id);
+    return id;
+  }
 
-    userExists: (userId: string): boolean => selectUser.get(userId) !== undefined,
+  const isVisitor = (userId: string): boolean => selectVisitor.get(userId) !== undefined;
+
+  return {
+    createUser,
+
+    // Whether an ID alone is enough to be this user. For an account it is not
+    isVisitor,
+
+    // The user of somebody who is signed in. What they did in this tab before, as a visitor, becomes theirs
+    signIn(auth0Id: string, visitorId: string | null): string {
+      const visitor = visitorId !== null && isVisitor(visitorId) ? visitorId : null;
+      const account = selectAccount.get(auth0Id) as { user_id: string } | undefined;
+      if (account) {
+        if (visitor !== null) moveSessions.run(account.user_id, visitor);
+        return account.user_id;
+      }
+      const userId = visitor ?? createUser();
+      insertAccount.run(auth0Id, userId);
+      return userId;
+    },
 
     questions: (): Question[] => selectQuestions.all() as Question[],
 
     createSession(hostId: string, questionId: string): string {
       questionOf(questionId);
       const id = randomUUID();
-      insertSession.run(id, hostId, questionId);
+      insertSession.run(id, hostId, questionId, Date.now());
       return id;
+    },
+
+    // Every session of this host, the newest first
+    hostedBy: (userId: string): HostedPoll[] => selectHosted.all(userId) as HostedPoll[],
+
+    mine(sessionId: string, userId: string): Mine {
+      const response = selectResponse.get(sessionId, userId) as { answer_id: string | null } | undefined;
+      return { counted: response !== undefined, answerId: response?.answer_id ?? null };
     },
 
     isHost: (sessionId: string, userId: string): boolean => sessionOf(sessionId).host_id === userId,

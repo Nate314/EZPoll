@@ -11,12 +11,12 @@ import { Monitor } from '../support/monitor.ts';
 
 // The page as it is on Firebase Hosting, apart from its server. Every address is made up, and nothing leaves the computer
 const SITE = 'https://ezpoll.example';
-const LIST = 'https://list.example/api/backends';
+const LIST = 'https://users.nathangawith.com/api/backends';
 const OLD = 'https://home.example/ezpoll';
 const NEW = 'https://google.example';
 
 const root = path.join(import.meta.dirname, '../..');
-const dist = path.join(root, 'dist');
+const dist = path.join(root, 'dist-local');
 
 type Rule = { source: string; headers: { key: string; value: string }[] };
 const rules = (JSON.parse(readFileSync(path.join(root, 'firebase.json'), 'utf8')) as { hosting: { headers: Rule[] } }).hosting.headers;
@@ -31,7 +31,7 @@ async function openSite(context: BrowserContext, list: () => Promise<string | nu
       return route.fulfill({ json: { ezpoll: server }, headers: { 'Access-Control-Allow-Origin': '*' } });
     }
     if (url.origin !== SITE) return route.abort();
-    if (url.pathname === '/config.json') return route.fulfill({ json: { api_url: OLD, backend_list: LIST } });
+    if (url.pathname === '/config.json') return route.fulfill({ json: { api_url: OLD, find_backend: true } });
     const file = path.join(dist, url.pathname);
     const found = url.pathname !== '/' && existsSync(file);
     return route.fulfill({ path: found ? file : path.join(dist, 'index.html'), headers });

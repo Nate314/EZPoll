@@ -13,9 +13,11 @@ const SCHEMA = `
     description TEXT NOT NULL, sort_order INTEGER NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY) STRICT;
+  -- Who signed in, by their ID at Auth0. The others in users are visitors, who are known by their ID there alone
+  CREATE TABLE IF NOT EXISTS accounts (auth0_id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id)) STRICT;
   CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY, host_id TEXT NOT NULL REFERENCES users(id), question_id TEXT NOT NULL REFERENCES questions(id),
-    round INTEGER NOT NULL DEFAULT 1, revealed INTEGER NOT NULL DEFAULT 0
+    round INTEGER NOT NULL DEFAULT 1, revealed INTEGER NOT NULL DEFAULT 0, created_at INTEGER
   ) STRICT;
   CREATE TABLE IF NOT EXISTS responses (
     session_id TEXT NOT NULL REFERENCES sessions(id), user_id TEXT NOT NULL REFERENCES users(id),
@@ -29,6 +31,9 @@ export function openDatabase(file: string): DatabaseSync {
   const db = new DatabaseSync(file); // enforces foreign keys by default
   db.exec('PRAGMA journal_mode = WAL');
   db.exec(SCHEMA);
+  // Databases from before there were accounts. Nobody knows when their sessions started
+  const columns = db.prepare('PRAGMA table_info(sessions)').all();
+  if (!columns.some(({ name }) => name === 'created_at')) db.exec('ALTER TABLE sessions ADD COLUMN created_at INTEGER');
 
   const addQuestion = db.prepare('INSERT OR IGNORE INTO questions (id, description, sort_order) VALUES (?, ?, ?)');
   const addAnswer = db.prepare('INSERT OR IGNORE INTO answers (id, question_id, description, sort_order) VALUES (?, ?, ?, ?)');

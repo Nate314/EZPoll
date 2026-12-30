@@ -42,6 +42,26 @@ export class Actor {
     await this.waitForQuestion();
   }
 
+  // ---- signing in -------------------------------------------------------
+
+  accountButton(): Locator { return this.page.getByRole('button', { name: /^Account: / }); }
+
+  /** With the pretend sign-in. The page starts again after it. */
+  async signIn(username: string) {
+    await this.page.getByRole('button', { name: 'Sign in' }).click();
+    const form = this.page.getByRole('dialog', { name: 'Local sign-in' });
+    await form.getByLabel('Username').fill(username);
+    await form.getByLabel('Password').fill('anything');
+    await form.getByRole('button', { name: 'Sign in' }).click();
+    await expect(this.page.getByRole('button', { name: `Account: ${username}` })).toBeVisible();
+  }
+
+  async signOut() {
+    await this.accountButton().click();
+    await this.page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(this.page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  }
+
   // ---- storage ----------------------------------------------------------
 
   session(key: string): Promise<string | null> {
